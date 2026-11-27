@@ -1,6 +1,7 @@
 import uuid
 from datetime import datetime
 from decimal import Decimal
+from typing import Any
 
 from sqlalchemy import (
     CheckConstraint,
@@ -39,7 +40,7 @@ class JobRequirement(Base):
     employment_type: Mapped[str | None] = mapped_column(Text, nullable=True)
     salary_min_usd: Mapped[int | None] = mapped_column(Integer, nullable=True)
     salary_max_usd: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    raw_extraction: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    raw_extraction: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
 
 
 class JobMatch(Base):
@@ -73,7 +74,7 @@ class JobMatch(Base):
     eligibility_reasons: Mapped[list[str] | None] = mapped_column(ARRAY(Text), nullable=True)
     score: Mapped[int | None] = mapped_column(SmallInteger, nullable=True)
     band: Mapped[str | None] = mapped_column(Text, nullable=True)
-    score_breakdown: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    score_breakdown: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
     explanation: Mapped[list[str] | None] = mapped_column(ARRAY(Text), nullable=True)
     dismissed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     dismiss_reason: Mapped[str | None] = mapped_column(Text, nullable=True)

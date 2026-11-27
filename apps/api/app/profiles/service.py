@@ -1,4 +1,5 @@
-from sqlalchemy import select
+from sqlalchemy import func, select, text
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import AuthUser
@@ -8,26 +9,42 @@ from app.profiles.schemas import MeResponse, OrganizationSummary, UserSummary
 
 
 async def get_or_provision_me(db: AsyncSession, auth_user: AuthUser) -> MeResponse:
-    """Return the authenticated user's record and organizations, provisioning on first login."""
-    user = await db.get(User, auth_user.id)
-    created_anything = False
+    """Return the authenticated user's record and organizations, provisioning on first login.
 
-    if user is None:
-        user = User(
-            id=auth_user.id,
-            email=auth_user.email,
-            full_name=auth_user.full_name,
-        )
-        db.add(user)
-        await db.flush()
-        created_anything = True
-
-    profile_result = await db.execute(
-        select(CandidateProfile).where(CandidateProfile.user_id == user.id)
+    First sign-in has to create three rows (user, candidate profile, personal
+    workspace), and a freshly signed-in client can easily fire two requests at
+    once. A transaction-scoped advisory lock keyed on the user id serialises
+    provisioning per user, so the second request waits and then observes the
+    rows the first one created instead of racing it into a duplicate-key error.
+    """
+    # Serialise provisioning for this user; released when the transaction ends.
+    await db.execute(
+        text("SELECT pg_advisory_xact_lock(hashtextextended(cast(:uid as text), 0))"),
+        {"uid": str(auth_user.id)},
     )
-    if profile_result.scalar_one_or_none() is None:
-        db.add(CandidateProfile(user_id=user.id))
-        created_anything = True
+
+    # Provision the user, and keep email / full_name in step with Supabase if
+    # they changed there since the last sign-in.
+    base_insert = insert(User).values(
+        id=auth_user.id,
+        email=auth_user.email,
+        full_name=auth_user.full_name,
+    )
+    user_stmt = base_insert.on_conflict_do_update(
+        index_elements=[User.id],
+        set_={
+            "email": base_insert.excluded.email,
+            # A token without full_name must not wipe a name we already have.
+            "full_name": func.coalesce(base_insert.excluded.full_name, User.full_name),
+        },
+    ).returning(User)
+    user = (await db.execute(user_stmt)).scalar_one()
+
+    await db.execute(
+        insert(CandidateProfile)
+        .values(user_id=user.id)
+        .on_conflict_do_nothing(index_elements=[CandidateProfile.user_id])
+    )
 
     orgs_result = await db.execute(
         select(Organization, OrganizationMember.role)
@@ -35,9 +52,7 @@ async def get_or_provision_me(db: AsyncSession, auth_user: AuthUser) -> MeRespon
         .where(OrganizationMember.user_id == user.id)
         .order_by(Organization.created_at.asc())
     )
-    org_pairs: list[tuple[Organization, str]] = [
-        (org, role) for org, role in orgs_result.all()
-    ]
+    org_pairs: list[tuple[Organization, str]] = list(orgs_result.all())
 
     if not org_pairs:
         display_name = user.full_name or user.email.split("@")[0]
@@ -51,12 +66,9 @@ async def get_or_provision_me(db: AsyncSession, auth_user: AuthUser) -> MeRespon
                 role="owner",
             )
         )
-        created_anything = True
         org_pairs = [(personal_org, "owner")]
 
-    if created_anything:
-        await db.commit()
-        await db.refresh(user)
+    await db.commit()
 
     organizations = [
         OrganizationSummary(id=org.id, name=org.name, kind=org.kind, role=role)

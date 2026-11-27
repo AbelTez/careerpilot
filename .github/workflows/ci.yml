@@ -8,46 +8,78 @@ on:
 
 jobs:
   api:
-    name: Backend (lint, types, tests)
+    name: Backend (lint, types, migrations, tests)
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: apps/api
+
+    services:
+      postgres:
+        # pgvector, not plain postgres: the schema has vector columns and HNSW
+        # indexes, and the migrations create them.
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: careerpilot_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/careerpilot_test
+      TEST_DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/careerpilot_test
+
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+          cache: pip
+          cache-dependency-path: apps/api/pyproject.toml
       - name: Install dependencies
         run: pip install -e ".[dev]"
       - name: Ruff lint
         run: ruff check .
       - name: Mypy typecheck
-        run: mypy app
+        run: mypy app tests
+      - name: Apply migrations
+        run: alembic upgrade head
+      - name: Check migrations match the models
+        # Fails if the ORM and the migrations have drifted. Without this gate,
+        # the next autogenerate can silently drop raw-DDL objects such as the
+        # HNSW vector indexes.
+        run: alembic check
       - name: Pytest
         run: pytest
 
   web:
-    name: Frontend (lint, types, build)
+    name: Frontend (lint, types, tests, build)
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: apps/web
     steps:
       - uses: actions/checkout@v4
+      # No version here: action-setup reads package.json's packageManager.
       - uses: pnpm/action-setup@v4
-        with:
-          version: 10
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
           cache: "pnpm"
           cache-dependency-path: apps/web/pnpm-lock.yaml
       - name: Install dependencies
-        run: pnpm install --no-frozen-lockfile
+        run: pnpm install --frozen-lockfile
       - name: Lint
         run: pnpm lint
       - name: Typecheck
         run: pnpm typecheck
+      - name: Test
+        run: pnpm test
       - name: Build
         run: pnpm build

@@ -1,23 +1,28 @@
-"""Import all ORM models here so Alembic autogenerate discovers every table."""
+"""Import all ORM models here so Alembic autogenerate discovers every table.
 
-from app.applications.models import (  # noqa: F401
+Importing this module also registers every mapper, which is what lets
+cross-module foreign keys (e.g. applications.match_id -> job_matches.id)
+resolve. Anything that touches more than one module's models should import it.
+"""
+
+from app.applications.models import (
     Application,
     ApplicationDocument,
     ApplicationEvent,
     Approval,
 )
-from app.core.db import Base  # noqa: F401
-from app.discovery.models import Company, DiscoveryRun, Job, JobSource  # noqa: F401
-from app.institutions.models import (  # noqa: F401
+from app.core.db import Base
+from app.discovery.models import Company, DiscoveryRun, Job, JobSource
+from app.institutions.models import (
     Cohort,
     CohortMember,
     Organization,
     OrganizationMember,
 )
-from app.intelligence.models import JobMatch, JobRequirement  # noqa: F401
-from app.llm.models import AIGeneration  # noqa: F401
-from app.notifications.models import Notification  # noqa: F401
-from app.profiles.models import (  # noqa: F401
+from app.intelligence.models import JobMatch, JobRequirement
+from app.llm.models import AIGeneration
+from app.notifications.models import Notification
+from app.profiles.models import (
     CandidateProfile,
     CandidateSkill,
     Education,
@@ -26,3 +31,30 @@ from app.profiles.models import (  # noqa: F401
     Skill,
     User,
 )
+
+__all__ = [
+    "AIGeneration",
+    "Application",
+    "ApplicationDocument",
+    "ApplicationEvent",
+    "Approval",
+    "Base",
+    "CandidateProfile",
+    "CandidateSkill",
+    "Cohort",
+    "CohortMember",
+    "Company",
+    "DiscoveryRun",
+    "Education",
+    "Experience",
+    "Job",
+    "JobMatch",
+    "JobRequirement",
+    "JobSource",
+    "Notification",
+    "Organization",
+    "OrganizationMember",
+    "Project",
+    "Skill",
+    "User",
+]

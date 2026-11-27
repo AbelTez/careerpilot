@@ -1,6 +1,8 @@
 services:
   api:
     build: ./apps/api
+    environment:
+      - REDIS_URL=redis://redis:6379/0
     command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
     env_file: .env
     volumes:
@@ -14,6 +16,8 @@ services:
 
   worker:
     build: ./apps/api
+    environment:
+      - REDIS_URL=redis://redis:6379/0
     command: arq worker.WorkerSettings
     env_file: .env
     volumes:
@@ -25,6 +29,8 @@ services:
 
   scheduler:
     build: ./apps/api
+    environment:
+      - REDIS_URL=redis://redis:6379/0
     command: python scheduler.py
     env_file: .env
     volumes:
@@ -38,6 +44,10 @@ services:
     build: ./apps/web
     command: pnpm dev
     env_file: .env
+    environment:
+      # Server-side fetches from the Next.js container must target the api
+      # service, not its own localhost.
+      - API_BASE_URL=http://api:8000
     volumes:
       - ./apps/web:/app
       - /app/node_modules

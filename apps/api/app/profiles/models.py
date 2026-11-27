@@ -1,6 +1,7 @@
 import uuid
 from datetime import date, datetime
 from decimal import Decimal
+from typing import Any
 
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
@@ -9,6 +10,7 @@ from sqlalchemy import (
     Date,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     Numeric,
     SmallInteger,
@@ -40,6 +42,15 @@ class CandidateProfile(Base):
     """Verified candidate profile used for matching and grounded CV generation."""
 
     __tablename__ = "candidate_profiles"
+    __table_args__ = (
+        # Declared here (not raw DDL) so autogenerate never proposes dropping it.
+        Index(
+            "ix_candidate_profiles_embedding_hnsw",
+            "profile_embedding",
+            postgresql_using="hnsw",
+            postgresql_ops={"profile_embedding": "vector_cosine_ops"},
+        ),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")
@@ -49,7 +60,6 @@ class CandidateProfile(Base):
         ForeignKey("users.id", ondelete="CASCADE"),
         unique=True,
         nullable=False,
-        index=True,
     )
     headline: Mapped[str | None] = mapped_column(Text, nullable=True)
     location_country: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -61,8 +71,8 @@ class CandidateProfile(Base):
     employment_types: Mapped[list[str] | None] = mapped_column(ARRAY(Text), nullable=True)
     summary: Mapped[str | None] = mapped_column(Text, nullable=True)
     phone: Mapped[str | None] = mapped_column(Text, nullable=True)
-    links: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
-    approved_answers: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    links: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+    approved_answers: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
     profile_embedding: Mapped[list[float] | None] = mapped_column(Vector(1536), nullable=True)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
@@ -98,6 +108,14 @@ class Project(Base):
     """Candidate project entry."""
 
     __tablename__ = "projects"
+    __table_args__ = (
+        Index(
+            "ix_projects_embedding_hnsw",
+            "embedding",
+            postgresql_using="hnsw",
+            postgresql_ops={"embedding": "vector_cosine_ops"},
+        ),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")
@@ -112,6 +130,7 @@ class Project(Base):
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     tech: Mapped[list[str] | None] = mapped_column(ARRAY(Text), nullable=True)
     url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    embedding: Mapped[list[float] | None] = mapped_column(Vector(1536), nullable=True)
 
 
 class Education(Base):
