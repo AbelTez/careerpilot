@@ -1,9 +1,11 @@
 /implementation_plan_&_pipeline
 
 # Environment & secrets
+# Catch every variant (.env.bak, .env.local, .env.production ...) so a backup
+# or a per-environment file can never be committed by accident.
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
 backups/
 
 # Python
