@@ -1,1 +1,37 @@
 /implementation_plan_&_pipeline
+
+# Environment & secrets
+.env
+.env.local
+.env.*.local
+backups/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+*.egg-info/
+.eggs/
+build/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+htmlcov/
+.coverage
+
+# Node / Next.js
+node_modules/
+.pnpm-store/
+.next/
+out/
+dist/
+*.tsbuildinfo
+next-env.d.ts
+
+# Runtime / temp
+tmp/
+*.log
+*.pdf
+!seed/**/*.pdf
