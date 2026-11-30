@@ -20,6 +20,23 @@ function isProtected(pathname: string): boolean {
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });
 
+  // Supabase redirects only to URLs on its allow-list and otherwise falls back
+  // to the Site URL, so an auth code can land on any path rather than on
+  // /auth/callback. Forward it there instead of rendering a page that ignores
+  // it, which would confirm the email and silently drop the session.
+  const { searchParams, pathname: path } = request.nextUrl;
+  const hasAuthCode =
+    searchParams.has("code") ||
+    (searchParams.has("token_hash") && searchParams.has("type"));
+  if (hasAuthCode && path !== "/auth/callback") {
+    const callback = request.nextUrl.clone();
+    callback.pathname = "/auth/callback";
+    if (!callback.searchParams.has("next") && path !== "/") {
+      callback.searchParams.set("next", path);
+    }
+    return NextResponse.redirect(callback);
+  }
+
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
