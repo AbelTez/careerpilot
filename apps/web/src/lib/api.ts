@@ -67,3 +67,143 @@ export async function fetchApi<T>(
 export async function getMe(accessToken: string): Promise<MeResponse> {
   return fetchApi<MeResponse>("/me", accessToken);
 }
+
+/* ---------------------------------------------------------------- profile */
+
+export interface Experience {
+  id: string;
+  title: string | null;
+  company: string | null;
+  start_date: string | null;
+  end_date: string | null;
+  bullets: string[];
+  verified: boolean;
+}
+
+export interface Project {
+  id: string;
+  name: string | null;
+  description: string | null;
+  tech: string[];
+  url: string | null;
+}
+
+export interface Education {
+  id: string;
+  institution: string | null;
+  degree: string | null;
+  field: string | null;
+  end_year: number | null;
+}
+
+export interface Skill {
+  skill_id: number;
+  name: string;
+  level: number | null;
+}
+
+export interface Profile {
+  id: string;
+  user_id: string;
+  headline: string | null;
+  summary: string | null;
+  location_country: string | null;
+  timezone: string | null;
+  years_experience: number | null;
+  seniority: string | null;
+  target_roles: string[];
+  min_salary_usd: number | null;
+  employment_types: string[];
+  phone: string | null;
+  has_embedding: boolean;
+  updated_at: string | null;
+  experiences: Experience[];
+  projects: Project[];
+  educations: Education[];
+  skills: Skill[];
+}
+
+export interface CvUploadResponse {
+  profile: Profile;
+  extracted_characters: number;
+  pages: number;
+  model: string;
+  warnings: string[];
+}
+
+export type ProfileUpdate = Partial<{
+  headline: string | null;
+  summary: string | null;
+  location_country: string | null;
+  timezone: string | null;
+  years_experience: number | null;
+  seniority: string | null;
+  target_roles: string[];
+  min_salary_usd: number | null;
+  employment_types: string[];
+  phone: string | null;
+}>;
+
+export async function getProfile(accessToken: string): Promise<Profile> {
+  return fetchApi<Profile>("/profile", accessToken);
+}
+
+export async function updateProfile(
+  accessToken: string,
+  patch: ProfileUpdate
+): Promise<Profile> {
+  return fetchApi<Profile>("/profile", accessToken, {
+    method: "PUT",
+    body: JSON.stringify(patch),
+  });
+}
+
+export async function deleteExperience(
+  accessToken: string,
+  id: string
+): Promise<void> {
+  await fetchApiRaw(`/profile/experiences/${id}`, accessToken, {
+    method: "DELETE",
+  });
+}
+
+/**
+ * CV upload is multipart, so it must not carry the JSON Content-Type that
+ * fetchApi sets: the browser has to add its own multipart boundary.
+ */
+export async function uploadCv(
+  accessToken: string,
+  file: File
+): Promise<CvUploadResponse> {
+  const body = new FormData();
+  body.append("file", file);
+  const res = await fetchApiRaw("/profile/cv", accessToken, {
+    method: "POST",
+    body,
+  });
+  return (await res.json()) as CvUploadResponse;
+}
+
+async function fetchApiRaw(
+  path: string,
+  accessToken: string,
+  init: RequestInit
+): Promise<Response> {
+  const baseUrl = getApiBaseUrl().replace(/\/$/, "");
+  const res = await fetch(`${baseUrl}/api/v1${path}`, {
+    ...init,
+    headers: { Authorization: `Bearer ${accessToken}`, ...(init.headers ?? {}) },
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    let message = `API request failed (${res.status})`;
+    try {
+      const b = (await res.json()) as { error?: { message?: string } };
+      if (b.error?.message) message = b.error.message;
+    } catch {
+      // keep the status-based message
+    }
+    throw new Error(message);
+  }
+  return res;
+}

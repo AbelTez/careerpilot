@@ -33,7 +33,12 @@ class Purpose(StrEnum):
 # Doc 06: scoring is deterministic code; only document generation needs the
 # expensive tier. Keeping this as data makes the routing testable.
 PURPOSE_TIERS: dict[Purpose, ModelTier] = {
-    Purpose.CV_PARSING: ModelTier.FAST,
+    # Doc 06 puts CV parsing on the fast tier, but measured against a real CV
+    # llama3.2:3b returned zero experiences and zero projects, which empties the
+    # whole onboarding screen. qwen2.5:7b-instruct extracts both correctly.
+    # Onboarding happens once per candidate, so ~60s instead of ~25s is a fair
+    # trade for a profile that is actually populated.
+    Purpose.CV_PARSING: ModelTier.SMART,
     Purpose.REQUIREMENT_EXTRACTION: ModelTier.FAST,
     Purpose.MATCH_EXPLANATION: ModelTier.FAST,
     Purpose.DOCUMENT_GENERATION: ModelTier.SMART,
