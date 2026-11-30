@@ -35,6 +35,8 @@ class Settings(BaseSettings):
     # AI Gateway
     llm_provider: str = "ollama"
     llm_api_key: str = ""
+    # OpenAI-compatible endpoint for the optional free tier (Groq, Gemini, ...).
+    llm_api_base_url: str = "https://api.groq.com/openai/v1"
     llm_model_fast: str = "llama3.2:3b"
     llm_model_smart: str = "llama3.2:3b"
     embedding_model: str = "nomic-embed-text"
