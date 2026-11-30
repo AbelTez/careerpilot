@@ -9,4 +9,10 @@ if (dsn) {
   });
 }
 
-export const onRouterTransitionStart = Sentry.captureRouterTransitionStart;
+// Only re-export the navigation hook when this SDK version actually provides
+// it: @sentry/nextjs 11 does not, and exporting `undefined` makes Next.js read
+// `.length` off the hook and fail to load instrumentation.
+export const onRouterTransitionStart =
+  typeof Sentry.captureRouterTransitionStart === "function"
+    ? Sentry.captureRouterTransitionStart
+    : undefined;
