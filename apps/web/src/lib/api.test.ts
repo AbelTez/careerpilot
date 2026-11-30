@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fetchApi, getMe, type MeResponse } from "@/lib/api";
+import { fetchApi, getMe, uploadCv, type MeResponse } from "@/lib/api";
 
 const ORIGINAL_ENV = { ...process.env };
 
@@ -107,5 +107,58 @@ describe("fetchApi", () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse(payload)));
 
     await expect(getMe("token")).resolves.toEqual(payload);
+  });
+});
+
+describe("uploadCv", () => {
+  beforeEach(() => {
+    process.env.NEXT_PUBLIC_API_BASE_URL = "http://localhost:8000";
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("sends multipart without forcing a JSON content type", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ profile: { id: "p1" }, pages: 1 }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      })
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const file = new File([new Uint8Array([37, 80, 68, 70])], "cv.pdf", {
+      type: "application/pdf",
+    });
+    await uploadCv("tok", file);
+
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe("http://localhost:8000/api/v1/profile/cv");
+    expect(init.method).toBe("POST");
+    expect(init.body).toBeInstanceOf(FormData);
+    // The browser must set multipart/form-data itself, boundary included.
+    const headers = init.headers as Record<string, string>;
+    expect(headers["Content-Type"]).toBeUndefined();
+    expect(headers.Authorization).toBe("Bearer tok");
+  });
+
+  it("surfaces the API error envelope on a rejected upload", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            error: { code: "no_text_in_pdf", message: "Almost no text could be read" },
+          }),
+          { status: 422, headers: { "Content-Type": "application/json" } }
+        )
+      )
+    );
+
+    const file = new File(["x"], "scan.pdf", { type: "application/pdf" });
+    await expect(uploadCv("tok", file)).rejects.toThrow(
+      "Almost no text could be read"
+    );
   });
 });
