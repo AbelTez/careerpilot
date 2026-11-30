@@ -1,0 +1,17 @@
+# The host virtualenv must never enter the image: it is ~260 MB, and its
+# absolute paths and compiled extensions are built for the host, not the image.
+.venv/
+venv/
+
+__pycache__/
+*.py[cod]
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+*.egg-info/
+.coverage
+htmlcov/
+
+.env
+.env.*
+!.env.example

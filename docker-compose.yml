@@ -3,6 +3,14 @@ services:
     build: ./apps/api
     environment:
       - REDIS_URL=redis://redis:6379/0
+      # Ollama runs on the host (no GPU passthrough needed, and it manages its
+      # own model memory). Override the compose-internal default from .env.
+      # Use the `full` profile's ollama service instead by setting this to
+      # http://ollama:11434.
+      - OLLAMA_BASE_URL=${OLLAMA_BASE_URL_CONTAINER:-http://host.docker.internal:11434}
+    extra_hosts:
+      # Linux needs this explicitly; Docker Desktop provides it automatically.
+      - "host.docker.internal:host-gateway"
     command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
     env_file: .env
     volumes:
@@ -18,6 +26,14 @@ services:
     build: ./apps/api
     environment:
       - REDIS_URL=redis://redis:6379/0
+      # Ollama runs on the host (no GPU passthrough needed, and it manages its
+      # own model memory). Override the compose-internal default from .env.
+      # Use the `full` profile's ollama service instead by setting this to
+      # http://ollama:11434.
+      - OLLAMA_BASE_URL=${OLLAMA_BASE_URL_CONTAINER:-http://host.docker.internal:11434}
+    extra_hosts:
+      # Linux needs this explicitly; Docker Desktop provides it automatically.
+      - "host.docker.internal:host-gateway"
     command: arq worker.WorkerSettings
     env_file: .env
     volumes:
