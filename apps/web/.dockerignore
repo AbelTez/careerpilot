@@ -1,0 +1,11 @@
+# node_modules is reinstalled from the lockfile inside the image; .next is a
+# host build artefact.
+node_modules/
+.next/
+out/
+dist/
+*.tsbuildinfo
+
+.env
+.env.*
+!.env.example
