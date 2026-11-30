@@ -66,8 +66,13 @@ jobs:
         working-directory: apps/web
     steps:
       - uses: actions/checkout@v4
-      # No version here: action-setup reads package.json's packageManager.
       - uses: pnpm/action-setup@v4
+        with:
+          # No `version` here: the pnpm version comes from packageManager in
+          # package.json. The path must be given explicitly because
+          # defaults.run.working-directory applies only to `run` steps, not to
+          # action inputs, so the action would otherwise look at the repo root.
+          package_json_file: apps/web/package.json
       - uses: actions/setup-node@v4
         with:
           node-version: "22"

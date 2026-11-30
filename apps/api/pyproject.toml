@@ -23,6 +23,17 @@ dependencies = [
     "pyjwt[crypto]>=2.9.0",
 ]
 
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+# Declare the importable package explicitly. Without this, setuptools' flat
+# layout auto-discovery sees both `app/` and `alembic/` at the top level and
+# refuses to guess -- which only shows up on a clean checkout, never on a
+# machine whose egg-info predates the alembic directory.
+include = ["app*"]
+
 [project.optional-dependencies]
 dev = [
     "pytest>=8.3.0",
