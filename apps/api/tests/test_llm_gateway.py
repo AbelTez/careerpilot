@@ -62,10 +62,21 @@ class FakeProvider:
 # -- routing ---------------------------------------------------------------
 
 
-def test_only_document_generation_uses_the_smart_tier() -> None:
+def test_the_smart_tier_is_reserved_for_the_two_jobs_that_need_it() -> None:
+    """Document generation needs the better model, and so does CV parsing.
+
+    Doc 06's table puts CV parsing on the fast tier, but measured against a
+    real CV llama3.2:3b returned zero experiences and zero projects, which
+    leaves the onboarding screen empty. Everything else stays fast: scoring is
+    deterministic code, and extraction and fact check work fine on a 3B model.
+    """
     g = LLMGateway(provider=FakeProvider([]))
-    smart = [p for p in Purpose if g.tier_for(p) is ModelTier.SMART]
-    assert smart == [Purpose.DOCUMENT_GENERATION]
+    smart = {p for p in Purpose if g.tier_for(p) is ModelTier.SMART}
+    assert smart == {Purpose.CV_PARSING, Purpose.DOCUMENT_GENERATION}
+    fast = {p for p in Purpose if g.tier_for(p) is ModelTier.FAST}
+    assert Purpose.REQUIREMENT_EXTRACTION in fast
+    assert Purpose.MATCH_EXPLANATION in fast
+    assert Purpose.FACT_CHECK in fast
 
 
 async def test_purpose_selects_the_configured_model() -> None:

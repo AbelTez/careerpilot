@@ -4,6 +4,7 @@ from prometheus_fastapi_instrumentator import Instrumentator
 
 from app.core.config import settings
 from app.core.errors import register_exception_handlers
+from app.discovery.router import router as discovery_router
 from app.observability.sentry import init_sentry
 from app.profiles.router import router as profiles_router
 
@@ -33,6 +34,7 @@ def create_app() -> FastAPI:
 
     api_v1 = APIRouter(prefix="/api/v1")
     api_v1.include_router(profiles_router)
+    api_v1.include_router(discovery_router)
     app.include_router(api_v1)
 
     @app.get("/health", tags=["system"])

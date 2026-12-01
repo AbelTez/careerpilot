@@ -16,6 +16,8 @@ dependencies = [
     "redis>=5.2.0",
     "httpx>=0.27.2",
     "pypdf>=5.1.0",
+    # Sanitises job descriptions, which are untrusted third-party HTML.
+    "nh3>=0.2.18",
     "jinja2>=3.1.4",
     "prometheus-fastapi-instrumentator>=7.0.0",
     "sentry-sdk[fastapi]>=2.18.0",

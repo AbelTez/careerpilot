@@ -207,3 +207,74 @@ async function fetchApiRaw(
   }
   return res;
 }
+
+/* -------------------------------------------------------------- discovery */
+
+export interface Job {
+  id: string;
+  title: string;
+  company: string | null;
+  location_text: string | null;
+  remote: boolean | null;
+  apply_url: string;
+  posted_at: string | null;
+  expires_at: string | null;
+  status: string;
+  source_name: string | null;
+  description: string | null;
+  description_html?: string | null;
+}
+
+export interface DiscoveryRun {
+  id: string;
+  source_id: number | null;
+  source_name: string | null;
+  status: string;
+  fetched_count: number;
+  new_count: number;
+  deduped_count: number;
+  analysed_count: number;
+  excluded_count: number;
+  matched_count: number;
+  error_message: string | null;
+  started_at: string;
+  finished_at: string | null;
+}
+
+export interface DiscoveryRunAccepted {
+  queued: boolean;
+  job_id: string | null;
+  sources: string[];
+  message: string;
+}
+
+export async function getJobs(
+  accessToken: string,
+  limit = 25
+): Promise<Job[]> {
+  return fetchApi<Job[]>(`/jobs?limit=${limit}`, accessToken);
+}
+
+export async function getJob(accessToken: string, id: string): Promise<Job> {
+  return fetchApi<Job>(`/jobs/${id}`, accessToken);
+}
+
+export async function getDiscoveryRuns(
+  accessToken: string,
+  limit = 10
+): Promise<DiscoveryRun[]> {
+  return fetchApi<DiscoveryRun[]>(`/discovery/runs?limit=${limit}`, accessToken);
+}
+
+export async function runDiscovery(
+  accessToken: string,
+  options: { synchronous?: boolean; limitPerSource?: number } = {}
+): Promise<DiscoveryRunAccepted> {
+  return fetchApi<DiscoveryRunAccepted>("/discovery/run", accessToken, {
+    method: "POST",
+    body: JSON.stringify({
+      synchronous: options.synchronous ?? false,
+      limit_per_source: options.limitPerSource ?? 25,
+    }),
+  });
+}

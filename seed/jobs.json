@@ -1,0 +1,79 @@
+{
+  "jobs": [
+    {
+      "external_id": "seed-001",
+      "title": "Junior Backend Engineer (Python)",
+      "company": "Acme Remote",
+      "apply_url": "https://boards.greenhouse.io/acme/jobs/123",
+      "description_html": "<h3>About the role</h3><p>We are hiring a junior backend engineer to work on our payments API. <strong>Open to candidates worldwide.</strong></p><h3>Requirements</h3><ul><li>Python and FastAPI</li><li>PostgreSQL</li><li>Docker</li><li>REST API design</li><li>1-3 years of experience</li></ul><h3>Nice to have</h3><ul><li>Kubernetes</li><li>Redis</li></ul>",
+      "location_text": "Remote - Worldwide",
+      "location_restrictions": [],
+      "remote": true,
+      "employment_type": "Full-time",
+      "salary_min_usd": 40000,
+      "salary_max_usd": 65000,
+      "posted_at": "2026-11-24T09:00:00+00:00"
+    },
+    {
+      "external_id": "seed-002",
+      "title": "Backend Engineer, Platform",
+      "company": "Zenith Labs",
+      "apply_url": "https://jobs.lever.co/zenith/backend-platform",
+      "description_html": "<p>Join our platform team. We hire across Africa and Europe.</p><ul><li>Python, Django or FastAPI</li><li>PostgreSQL and Redis</li><li>2+ years</li></ul>",
+      "location_text": "Remote - Ethiopia, Kenya, Nigeria, Germany",
+      "location_restrictions": [
+        "Ethiopia",
+        "Kenya",
+        "Nigeria",
+        "Germany"
+      ],
+      "remote": true,
+      "employment_type": "Full-time",
+      "salary_min_usd": 35000,
+      "salary_max_usd": 55000,
+      "posted_at": "2026-11-26T11:30:00+00:00"
+    },
+    {
+      "external_id": "seed-003",
+      "title": "Senior Site Reliability Engineer",
+      "company": "Northwind Systems",
+      "apply_url": "https://boards.greenhouse.io/northwind/jobs/900",
+      "description_html": "<p>Senior SRE role. <strong>US only</strong> due to compliance requirements.</p><ul><li>Kubernetes at scale</li><li>Terraform</li><li>8+ years experience</li></ul>",
+      "location_text": "Remote - United States",
+      "location_restrictions": [
+        "United States"
+      ],
+      "remote": true,
+      "employment_type": "Full-time",
+      "salary_min_usd": 150000,
+      "salary_max_usd": 200000,
+      "posted_at": "2026-11-20T08:00:00+00:00"
+    },
+    {
+      "external_id": "seed-004",
+      "title": "Data Engineer (Remote)",
+      "company": "Brightpath Analytics",
+      "apply_url": "https://brightpath.example.com/careers/data-engineer",
+      "description_html": "<p>Build our data platform.</p><ul><li>Python</li><li>dbt and Airflow</li><li>PostgreSQL</li><li>3+ years</li></ul><p>We have not stated hiring locations.</p>",
+      "location_text": "Remote",
+      "location_restrictions": [],
+      "remote": true,
+      "employment_type": "Full-time",
+      "posted_at": "2026-11-27T14:00:00+00:00"
+    },
+    {
+      "external_id": "seed-005",
+      "title": "Full Stack Developer (React + Node)",
+      "company": "Kaleido",
+      "apply_url": "https://kaleido.example.com/jobs/fullstack",
+      "description_html": "<p>Work across our React frontend and Node backend. Open worldwide.</p><ul><li>React and TypeScript</li><li>Node.js</li><li>PostgreSQL</li><li>2+ years</li></ul>",
+      "location_text": "Remote - Worldwide",
+      "location_restrictions": [],
+      "remote": true,
+      "employment_type": "Contract",
+      "salary_min_usd": 30000,
+      "salary_max_usd": 50000,
+      "posted_at": "2026-11-28T10:15:00+00:00"
+    }
+  ]
+}

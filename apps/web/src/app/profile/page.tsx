@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { Briefcase, GraduationCap, Lightbulb, Sparkles, Upload } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { getProfile, type Profile } from "@/lib/api";
+import { ProfileEditor } from "@/components/profile-editor";
 
 export const dynamic = "force-dynamic";
 
@@ -68,6 +69,13 @@ export default async function ProfilePage() {
         <p className="mt-6 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">
           Your profile is empty. Upload your CV and it will be filled in for you.
         </p>
+      )}
+
+      {profile && (
+        <section className="mt-6">
+          <h2 className="mb-2 text-sm font-semibold text-slate-500">Details</h2>
+          <ProfileEditor profile={profile} />
+        </section>
       )}
 
       {profile && !isEmpty && (
