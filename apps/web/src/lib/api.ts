@@ -278,3 +278,115 @@ export async function runDiscovery(
     }),
   });
 }
+
+/* ---------------------------------------------------------------- matches */
+
+export interface MatchJobSummary {
+  id: string;
+  title: string;
+  company: string | null;
+  location_text: string | null;
+  remote: boolean | null;
+  apply_url: string;
+  posted_at: string | null;
+  source_name: string | null;
+}
+
+export interface Match {
+  id: string;
+  job: MatchJobSummary;
+  eligibility: "eligible" | "ineligible" | "review";
+  eligibility_reasons: string[];
+  score: number | null;
+  band: string | null;
+  score_breakdown: Record<string, number>;
+  explanation: string[];
+  dismissed: boolean;
+  created_at: string;
+}
+
+export interface RequirementEvidence {
+  field: string;
+  quote: string;
+}
+
+export interface MatchDetail extends Match {
+  description: string | null;
+  description_html: string | null;
+  required_skills: string[];
+  nice_skills: string[];
+  matched_skills: string[];
+  missing_skills: string[];
+  min_years: number | null;
+  allowed_countries: string[];
+  work_authorization: string | null;
+  salary_min_usd: number | null;
+  salary_max_usd: number | null;
+  evidence: RequirementEvidence[];
+}
+
+export interface MatchSummary {
+  total?: number;
+  excellent?: number;
+  strong?: number;
+  potential?: number;
+  low?: number;
+  excluded?: number;
+  review?: number;
+}
+
+export interface AnalyseSummary {
+  queued: boolean;
+  job_id: string | null;
+  analysed: number;
+  matched: number;
+  excluded: number;
+  failed: number;
+  message: string;
+}
+
+export async function getMatches(
+  accessToken: string,
+  params: { band?: string; eligibility?: string; limit?: number } = {}
+): Promise<Match[]> {
+  const q = new URLSearchParams();
+  if (params.band) q.set("band", params.band);
+  if (params.eligibility) q.set("eligibility", params.eligibility);
+  q.set("limit", String(params.limit ?? 50));
+  return fetchApi<Match[]>(`/matches?${q.toString()}`, accessToken);
+}
+
+export async function getMatchSummary(
+  accessToken: string
+): Promise<MatchSummary> {
+  return fetchApi<MatchSummary>("/matches/summary", accessToken);
+}
+
+export async function getMatch(
+  accessToken: string,
+  id: string
+): Promise<MatchDetail> {
+  return fetchApi<MatchDetail>(`/matches/${id}`, accessToken);
+}
+
+export async function dismissMatch(
+  accessToken: string,
+  id: string,
+  reason?: string
+): Promise<void> {
+  await fetchApiRaw(`/matches/${id}/dismiss`, accessToken, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ reason: reason ?? null }),
+  });
+}
+
+export async function refreshMatches(
+  accessToken: string,
+  limit = 15
+): Promise<AnalyseSummary> {
+  return fetchApi<AnalyseSummary>("/matches/refresh", accessToken, {
+    method: "POST",
+    body: JSON.stringify({ limit, synchronous: true }),
+  });
+}
