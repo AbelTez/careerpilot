@@ -3,6 +3,7 @@ from typing import Any
 from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 
 class AppError(Exception):
@@ -29,8 +30,14 @@ def register_exception_handlers(app: FastAPI) -> None:
             content=error_payload(exc.code, exc.message),
         )
 
-    @app.exception_handler(HTTPException)
-    async def handle_http_exception(_: Request, exc: HTTPException) -> JSONResponse:
+    # Register against Starlette's class, not FastAPI's subclass: a 404 for an
+    # unrouted path is raised by the router as the Starlette exception, and a
+    # handler bound only to the subclass misses it, leaking {"detail": ...}
+    # instead of the documented envelope.
+    @app.exception_handler(StarletteHTTPException)
+    async def handle_http_exception(
+        _: Request, exc: StarletteHTTPException | HTTPException
+    ) -> JSONResponse:
         code = f"http_{exc.status_code}"
         if exc.status_code == status.HTTP_401_UNAUTHORIZED:
             code = "unauthorized"
@@ -50,7 +57,7 @@ def register_exception_handlers(app: FastAPI) -> None:
         return JSONResponse(
             status_code=exc.status_code,
             content=payload,
-            headers=exc.headers,
+            headers=getattr(exc, "headers", None),
         )
 
     @app.exception_handler(RequestValidationError)
