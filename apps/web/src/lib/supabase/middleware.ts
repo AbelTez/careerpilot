@@ -5,6 +5,7 @@ const PROTECTED_PREFIXES = [
   "/dashboard",
   "/onboarding",
   "/matches",
+  "/jobs",
   "/applications",
   "/profile",
   "/settings",
