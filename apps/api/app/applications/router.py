@@ -20,6 +20,15 @@ from app.applications.service import (
     transition,
 )
 from app.applications.state import ApplicationStatus
+from app.automation.guards import is_host_allowed
+from app.automation.schemas import (
+    AssistEvent,
+    AssistSessionResult,
+    AssistStartRequest,
+    AssistStatusOut,
+    AssistStep,
+)
+from app.automation.service import assist_readiness, start_assist
 from app.core.db import get_db
 from app.core.errors import AppError
 from app.core.security import AuthUser, get_current_user
@@ -429,6 +438,74 @@ async def mark_application_submitted(
     await mark_submitted(db, application, note="user confirmed on the employer site")
     await db.commit()
     return await _to_out(db, application)
+
+
+@router.get("/applications/{application_id}/assist", response_model=AssistStatusOut)
+async def assist_status(
+    application_id: uuid.UUID, current_user: CurrentUser, db: Db
+) -> AssistStatusOut:
+    """Whether the apply assistant may run, and why not (doc 14)."""
+    application = await _owned_application(db, application_id, current_user.id)
+    ok, reason, url = await assist_readiness(db, application)
+    events = list(
+        (
+            await db.scalars(
+                select(ApplicationEvent)
+                .where(
+                    ApplicationEvent.application_id == application.id,
+                    ApplicationEvent.actor == "assist",
+                )
+                .order_by(ApplicationEvent.created_at.desc())
+                .limit(30)
+            )
+        ).all()
+    )
+    return AssistStatusOut(
+        application_id=application.id,
+        can_start=ok,
+        reason=reason,
+        apply_url=url,
+        host_allowed=is_host_allowed(url),
+        last_events=[
+            AssistEvent(
+                step=_step_of(e.note),
+                detail=(e.note or "").split(": ", 1)[-1],
+                at=e.created_at,
+            )
+            for e in events
+            if _step_of(e.note) is not None
+        ],
+    )
+
+
+def _step_of(note: str | None) -> Any:
+    """Recover the AssistStep from an event note, or None if it is not one."""
+    head = (note or "").split(":", 1)[0].strip()
+    try:
+        return AssistStep(head)
+    except ValueError:
+        return None
+
+
+@router.post("/applications/{application_id}/assist", response_model=AssistSessionResult)
+async def start_apply_assist(
+    application_id: uuid.UUID,
+    payload: AssistStartRequest,
+    current_user: CurrentUser,
+    db: Db,
+) -> AssistSessionResult:
+    """Run the supervised apply assistant.
+
+    Runs inline and headed: the user has to be watching for it to mean
+    anything (doc 14 rule 3). It never clicks Submit (rule 4).
+    """
+    application = await _owned_application(db, application_id, current_user.id)
+    return await start_assist(
+        db,
+        application,
+        user_id=current_user.id,
+        headless=True if payload.dry_run else None,
+    )
 
 
 @router.post("/applications/{application_id}/status", response_model=ApplicationOut)

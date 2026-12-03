@@ -42,6 +42,9 @@ include = ["app*"]
 [project.optional-dependencies]
 dev = [
     "pytest>=8.3.0",
+    # Drives the supervised apply assistant. A dev dependency because the
+    # assistant runs on the host, not in the API image (doc 14 rule 3).
+    "playwright>=1.49.0",
     "pytest-asyncio>=0.24.0",
     "ruff>=0.7.0",
     "mypy>=1.13.0",

@@ -2,8 +2,14 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ArrowLeft, Clock } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
-import { getApplication, type ApplicationDetail } from "@/lib/api";
+import {
+  getApplication,
+  getAssistStatus,
+  type ApplicationDetail,
+  type AssistStatus,
+} from "@/lib/api";
 import { ApplicationReview } from "@/components/application-review";
+import { ApplyAssistPanel } from "@/components/apply-assist-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -32,6 +38,15 @@ export default async function ApplicationPage({
     notFound();
   }
 
+  // The assistant panel is a nice-to-have: a failure here must not blank the
+  // review screen, which is the part that gates approval.
+  let assist: AssistStatus | null = null;
+  try {
+    assist = await getAssistStatus(session.access_token, id);
+  } catch {
+    assist = null;
+  }
+
   return (
     <main className="mx-auto min-h-screen max-w-6xl px-6 py-10">
       <Link
@@ -57,6 +72,8 @@ export default async function ApplicationPage({
       <div className="mt-5">
         <ApplicationReview application={application} />
       </div>
+
+      {assist && <ApplyAssistPanel status={assist} />}
 
       {application.events.length > 0 && (
         <section className="mt-8 rounded-xl border border-slate-200 bg-white p-5">

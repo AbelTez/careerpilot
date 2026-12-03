@@ -535,3 +535,65 @@ export async function changeApplicationStatus(
     body: JSON.stringify({ status, note: note ?? null }),
   });
 }
+
+/* --------------------------------------------------------- apply assistant */
+
+export interface AssistEvent {
+  step: string;
+  detail: string;
+  at: string;
+}
+
+export interface AssistStatus {
+  application_id: string;
+  can_start: boolean;
+  reason: string | null;
+  apply_url: string | null;
+  host_allowed: boolean;
+  last_events: AssistEvent[];
+}
+
+export interface FilledField {
+  label: string;
+  selector: string | null;
+  value_preview: string;
+}
+
+export interface UnansweredQuestion {
+  label: string;
+  reason: string;
+}
+
+export interface AssistResult {
+  application_id: string;
+  outcome: string;
+  url: string | null;
+  filled: FilledField[];
+  uploaded: string[];
+  unanswered: UnansweredQuestion[];
+  pause_reasons: string[];
+  message: string;
+  trace_path: string | null;
+  submitted: boolean;
+}
+
+export async function getAssistStatus(
+  accessToken: string,
+  applicationId: string
+): Promise<AssistStatus> {
+  return fetchApi<AssistStatus>(
+    `/applications/${applicationId}/assist`,
+    accessToken
+  );
+}
+
+export async function startAssist(
+  accessToken: string,
+  applicationId: string
+): Promise<AssistResult> {
+  return fetchApi<AssistResult>(
+    `/applications/${applicationId}/assist`,
+    accessToken,
+    { method: "POST", body: JSON.stringify({ dry_run: false }) }
+  );
+}
