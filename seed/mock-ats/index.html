@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Careers — Northwind Systems</title>
+<!--
+  Mock ATS form (doc 14).
+
+  A fictional company, no real branding, and it never submits anywhere: the
+  form's submit handler only shows a local confirmation. It deliberately
+  includes a custom question and a robot checkbox so a rehearsal always
+  reaches the pause-and-handover moment, which is the beat that sells the
+  "nothing is sent without you" story.
+-->
+<style>
+  :root { --navy:#0F1B3D; --teal:#14B8A6; --amber:#F59E0B; --slate:#64748B; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: Inter, Helvetica, Arial, sans-serif; color:#1E293B;
+         background:#F8FAFC; }
+  header { background:var(--navy); color:#fff; padding:20px 28px; }
+  header h1 { margin:0; font-size:18px; letter-spacing:-0.2px; }
+  header p { margin:4px 0 0; color:#94A3B8; font-size:13px; }
+  main { max-width:720px; margin:28px auto 60px; padding:0 20px; }
+  .job { background:#fff; border:1px solid #E2E8F0; border-radius:12px; padding:22px; }
+  .job h2 { margin:0 0 4px; font-size:20px; color:var(--navy); }
+  .job .meta { color:var(--slate); font-size:13px; }
+  form { background:#fff; border:1px solid #E2E8F0; border-radius:12px;
+         padding:22px; margin-top:18px; }
+  fieldset { border:0; margin:0 0 20px; padding:0; }
+  legend { font-size:11px; text-transform:uppercase; letter-spacing:.6px;
+           color:var(--slate); font-weight:600; margin-bottom:10px; }
+  label { display:block; font-size:13px; font-weight:500; margin:12px 0 4px; }
+  .req::after { content:" *"; color:#DC2626; }
+  input[type=text], input[type=email], input[type=tel], input[type=url], textarea, select {
+    width:100%; padding:9px 11px; border:1px solid #CBD5E1; border-radius:8px;
+    font-size:14px; font-family:inherit; background:#fff; }
+  input:focus, textarea:focus, select:focus { outline:none; border-color:var(--teal);
+    box-shadow:0 0 0 3px rgba(20,184,166,.15); }
+  input[type=file] { font-size:13px; }
+  .hint { color:var(--slate); font-size:12px; margin-top:3px; }
+  .robot { display:flex; align-items:center; gap:10px; margin-top:8px;
+           border:1px solid #CBD5E1; border-radius:8px; padding:12px;
+           background:#F8FAFC; }
+  .robot input { width:18px; height:18px; }
+  button { background:var(--navy); color:#fff; border:0; border-radius:8px;
+           padding:11px 20px; font-size:14px; font-weight:600; cursor:pointer; }
+  button:hover { background:#1a2b5c; }
+  #result { display:none; margin-top:16px; padding:12px; border-radius:8px;
+            background:#ECFDF5; border:1px solid #6EE7B7; color:#065F46;
+            font-size:14px; }
+  .notice { margin-top:18px; font-size:12px; color:var(--slate); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Northwind Systems</h1>
+  <p>Careers · this is a practice form and submits nowhere</p>
+</header>
+
+<main>
+  <section class="job">
+    <h2 id="job-title">Junior Backend Engineer (Python)</h2>
+    <p class="meta">Remote — Worldwide · Full time · Engineering</p>
+  </section>
+
+  <form id="application" novalidate>
+    <fieldset>
+      <legend>Your details</legend>
+      <label class="req" for="first_name">First Name</label>
+      <input type="text" id="first_name" name="first_name" autocomplete="given-name">
+
+      <label class="req" for="last_name">Last Name</label>
+      <input type="text" id="last_name" name="last_name" autocomplete="family-name">
+
+      <label class="req" for="email">Email</label>
+      <input type="email" id="email" name="email" autocomplete="email">
+
+      <label for="phone">Phone</label>
+      <input type="tel" id="phone" name="phone" autocomplete="tel">
+
+      <label for="location">Current Location</label>
+      <input type="text" id="location" name="location">
+    </fieldset>
+
+    <fieldset>
+      <legend>Documents</legend>
+      <label class="req" for="resume">Resume/CV</label>
+      <input type="file" id="resume" name="resume" accept=".pdf,.doc,.docx">
+      <p class="hint">PDF preferred.</p>
+
+      <label for="cover_letter">Cover Letter</label>
+      <input type="file" id="cover_letter" name="cover_letter" accept=".pdf,.doc,.docx">
+    </fieldset>
+
+    <fieldset>
+      <legend>Links</legend>
+      <label for="linkedin">LinkedIn Profile</label>
+      <input type="url" id="linkedin" name="linkedin">
+
+      <label for="github">GitHub Profile</label>
+      <input type="url" id="github" name="github">
+
+      <label for="website">Website</label>
+      <input type="url" id="website" name="website">
+    </fieldset>
+
+    <fieldset>
+      <legend>Additional questions</legend>
+      <label class="req" for="work_auth">Are you legally authorised to work in your country of residence?</label>
+      <select id="work_auth" name="work_auth">
+        <option value="">Please select</option>
+        <option value="yes">Yes</option>
+        <option value="no">No</option>
+      </select>
+
+      <label class="req" for="notice_period">What is your notice period?</label>
+      <input type="text" id="notice_period" name="notice_period">
+
+      <!-- Deliberately unanswerable from a profile: forces the handover. -->
+      <label class="req" for="why_northwind">Describe a time you disagreed with a technical decision by your manager, and what happened.</label>
+      <textarea id="why_northwind" name="why_northwind" rows="4"></textarea>
+      <p class="hint">This one needs you.</p>
+    </fieldset>
+
+    <fieldset>
+      <legend>Verification</legend>
+      <div class="robot">
+        <input type="checkbox" id="not_robot" name="not_robot">
+        <label for="not_robot" style="margin:0">I'm not a robot</label>
+      </div>
+      <p class="hint">A person has to tick this.</p>
+    </fieldset>
+
+    <button type="submit" id="submit_application">Submit Application</button>
+    <div id="result" role="status"></div>
+    <p class="notice">
+      Practice form. Nothing is transmitted and no data leaves this page.
+    </p>
+  </form>
+</main>
+
+<script>
+  // Never posts anywhere. The assistant must stop before this runs at all.
+  document.getElementById('application').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var box = document.getElementById('result');
+    box.style.display = 'block';
+    box.textContent = 'Submitted locally. This practice form sends nothing anywhere.';
+  });
+</script>
+</body>
+</html>

@@ -68,3 +68,23 @@ directly with a user's JWT. Supabase provides `auth.uid()` and the
 `authenticated` role; migration `0002` creates equivalents when they are absent
 so local and CI databases enforce the same rules, and `apps/api/tests/test_rls.py`
 asserts the isolation from the `authenticated` role.
+
+## Apply assistant
+
+The supervised assistant (doc 14) fills an employer's form in a **visible**
+browser and stops before Submit. It runs on the host, not in Docker, because a
+person has to watch it:
+
+```bash
+cd apps/api
+.venv/bin/pip install playwright
+.venv/bin/playwright install chromium
+```
+
+Rehearse against the committed mock form at http://localhost:3000/demo/mock-ats
+— it includes a question the assistant cannot answer and a human check, so a
+run always reaches the pause-and-handover moment.
+
+It refuses to start unless the application is approved, the documents still
+match that approval, and the host is in `APPLY_ASSIST_ALLOWED_HOSTS`. It never
+clicks Submit, and never ticks the human check.

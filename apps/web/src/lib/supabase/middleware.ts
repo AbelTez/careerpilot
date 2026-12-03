@@ -26,6 +26,12 @@ export async function updateSession(request: NextRequest) {
   // /auth/callback. Forward it there instead of rendering a page that ignores
   // it, which would confirm the email and silently drop the session.
   const { searchParams, pathname: path } = request.nextUrl;
+
+  // The mock ATS form is driven by the apply assistant in a fresh browser with
+  // no session, so it must not sit behind auth.
+  if (path.startsWith("/demo/")) {
+    return supabaseResponse;
+  }
   const hasAuthCode =
     searchParams.has("code") ||
     (searchParams.has("token_hash") && searchParams.has("type"));
