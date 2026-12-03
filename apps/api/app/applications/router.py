@@ -107,6 +107,12 @@ async def _job_context(
 
 
 async def _to_out(db: AsyncSession, application: Application) -> ApplicationOut:
+    # updated_at carries onupdate=func.now(), so SQLAlchemy expires it after an
+    # UPDATE regardless of expire_on_commit: it cannot know the value the server
+    # computed. Reading it then triggers sync IO inside the async session and
+    # raises MissingGreenlet, which 500s every mutating endpoint here. Refresh
+    # it explicitly instead.
+    await db.refresh(application)
     job, company, _, match = await _job_context(db, application)
     return ApplicationOut(
         id=application.id,

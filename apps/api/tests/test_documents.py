@@ -345,3 +345,150 @@ def test_fact_check_result_helpers() -> None:
     )
     assert not dirty.is_clean
     assert len(dirty.unsupported) == 1
+
+
+def test_the_country_fact_is_unambiguous() -> None:
+    """Regression: "Based in ET" was rendered by a model as "Eastern Time"."""
+    facts = build_facts(
+        CandidateProfile(location_country="ET"),
+        experiences=[],
+        projects=[],
+        educations=[],
+        skills=[],
+    )
+    text = render_fact_block(facts)
+    assert "Ethiopia" in text
+    assert "country code ET" in text
+
+
+def test_generation_schemas_reject_an_empty_reply() -> None:
+    """A section schema must not be satisfiable by returning nothing.
+
+    With default_factory=list an empty object validates, so the gateway's
+    retry never fires: the cover letter came back with zero paragraphs in
+    three seconds for exactly that reason.
+    """
+    import pydantic
+
+    from app.documents.schemas import (
+        GeneratedCvExperience,
+        GeneratedCvSkills,
+    )
+
+    for cls in (GeneratedCoverLetter, GeneratedCvExperience, GeneratedCvSkills):
+        with pytest.raises(pydantic.ValidationError):
+            cls.model_validate({})
+
+
+def test_a_repeated_subject_is_not_listed_twice() -> None:
+    """Extraction puts "BSc Software Engineering" in degree and repeats the
+    subject in field, which read as a duplicate in the fact list."""
+    facts = build_facts(
+        CandidateProfile(),
+        experiences=[],
+        projects=[],
+        educations=[
+            Education(
+                id=uuid.uuid4(),
+                degree="BSc Software Engineering",
+                field="Software Engineering",
+                institution="AAU",
+                end_year=2022,
+            )
+        ],
+        skills=[],
+    )
+    text = render_fact_block(facts)
+    assert text.count("Software Engineering") == 1
+    assert "AAU" in text
+
+
+# -- the overlap shortcut --------------------------------------------------
+#
+# Asked about a claim quoting its cited fact almost verbatim, a 3B model still
+# answered "unsupported". A false positive here makes Approve unreachable, so
+# claims already covered by their facts never reach the model.
+
+def test_a_claim_covered_by_its_fact_needs_no_model() -> None:
+    from app.documents.generate import overlap_supported
+
+    fact = "Summary: Backend engineer with 3 years building Python APIs and data services."
+    assert overlap_supported(
+        "Backend engineer with 3 years building Python APIs and data services [F2].",
+        [fact],
+    )
+    assert overlap_supported(
+        "Software Engineering Intern at Zemen Tech [F7]",
+        ["Software Engineering Intern at Zemen Tech from 2022-06-01 to 2023-02-01"],
+    )
+
+
+def test_an_invented_claim_is_not_waved_through_by_overlap() -> None:
+    from app.documents.generate import overlap_supported
+
+    fact = "Summary: Backend engineer with 3 years building Python APIs."
+    assert not overlap_supported(
+        "Led a team of twelve engineers and grew revenue 40 percent [F2]", [fact]
+    )
+    assert not overlap_supported("Experienced senior architect with 10 years [F2]", [fact])
+
+
+def test_overlap_ignores_citations_and_filler_words() -> None:
+    from app.documents.generate import overlap_supported
+
+    fact = "Project Transit Tracker: realtime bus tracking with Python and Redis"
+    assert overlap_supported(
+        "Transit Tracker, realtime bus tracking with Python and Redis [F9]", [fact]
+    )
+
+
+def test_overlap_with_no_facts_is_not_supported() -> None:
+    from app.documents.generate import overlap_supported
+
+    assert not overlap_supported("Anything at all [F1]", [])
+    assert not overlap_supported("[F1]", ["some fact"])
+
+
+async def test_a_claim_needing_judgement_is_asked_about_on_its_own() -> None:
+    """One call per claim: the earlier version mapped a list of verdicts back
+    by position, which misaligned whenever the model returned a different count.
+    """
+    from app.llm.gateway import LLMGateway
+
+    class OneAtATime:
+        def __init__(self) -> None:
+            self.prompts: list[str] = []
+
+        async def complete(self, **kw: Any) -> LLMResult:  # pragma: no cover
+            raise AssertionError("json path only")
+
+        async def complete_json(
+            self, *, model: str, prompt: str, schema: dict[str, Any], system: str | None = None
+        ) -> LLMResult:
+            self.prompts.append(prompt)
+            assert set(schema.get("properties", {})) == {"supported", "reason"}
+            return LLMResult(
+                text='{"supported": false, "reason": "the facts do not say this"}',
+                model=model,
+            )
+
+        async def embed(self, **kw: Any) -> Any:  # pragma: no cover
+            raise AssertionError("not used")
+
+        async def aclose(self) -> None:
+            return None
+
+    model = OneAtATime()
+    facts = sample_facts()
+    result = await fact_check(
+        LLMGateway(provider=model),
+        claims=[
+            "Led a team of twelve engineers [F1]",
+            "Grew revenue by 40 percent [F2]",
+        ],
+        facts=facts,
+    )
+    # One call per uncertain claim, and each prompt carries a single claim.
+    assert len(model.prompts) == 2
+    assert all(p.count("Claim:") == 1 for p in model.prompts)
+    assert all(c.verdict == "unsupported" for c in result.claims)

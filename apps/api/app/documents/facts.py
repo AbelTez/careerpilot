@@ -11,7 +11,13 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from app.profiles.models import CandidateProfile, Education, Experience, Project
+from app.intelligence.eligibility import country_name
+from app.profiles.models import (
+    CandidateProfile,
+    Education,
+    Experience,
+    Project,
+)
 
 CITATION = re.compile(r"\[(F\d+(?:\s*,\s*F\d+)*)\]")
 
@@ -54,7 +60,10 @@ def build_facts(
     if profile.summary:
         add("profile", f"Summary: {profile.summary}")
     if profile.location_country:
-        add("profile", f"Based in {profile.location_country}")
+        # Spell the country out. A bare code is ambiguous to a model writing
+        # prose: "Based in ET" came back as "based in Eastern Time".
+        name = country_name(profile.location_country) or profile.location_country
+        add("profile", f"Lives in {name} (country code {profile.location_country})")
     if profile.years_experience is not None:
         add("profile", f"{profile.years_experience:g} years of professional experience")
     if profile.seniority:
@@ -84,7 +93,15 @@ def build_facts(
         add("project", text, str(proj.id))
 
     for edu in educations:
+        # Extraction often puts the whole qualification in `degree` and repeats
+        # the subject in `field` ("BSc Software Engineering" + "Software
+        # Engineering"), which reads as a duplicate in the fact list.
         bits = [b for b in (edu.degree, edu.field) if b]
+        if (
+            len(bits) == 2
+            and bits[1].lower() in bits[0].lower()
+        ):
+            bits = [bits[0]]
         text = ", ".join(bits) if bits else "Studied"
         if edu.institution:
             text += f" at {edu.institution}"

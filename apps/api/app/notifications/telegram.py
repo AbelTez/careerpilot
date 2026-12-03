@@ -86,7 +86,11 @@ class TelegramClient:
         transport: httpx.AsyncBaseTransport | None = None,
         timeout: float = 15.0,
     ) -> None:
-        self.token = token or settings.telegram_bot_token
+        # `token is None` means "use the configured one"; an explicitly empty
+        # string means "no token", and must not silently fall back to the real
+        # bot. Using `token or settings...` made an empty token reach the live
+        # Telegram API.
+        self.token = settings.telegram_bot_token if token is None else token
         self._client = httpx.AsyncClient(timeout=timeout, transport=transport)
 
     async def aclose(self) -> None:

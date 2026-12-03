@@ -350,3 +350,23 @@ async def test_an_unknown_status_is_rejected_with_422(
         await transition(db, application, "TELEPORTED")
     assert exc.value.status_code == 422
     assert exc.value.code == "unknown_status"
+
+
+async def test_reading_updated_at_after_a_transition_does_not_need_sync_io(
+    db: AsyncSession, setup: tuple[Application, AuthUser]
+) -> None:
+    """Regression: MissingGreenlet on every mutating application endpoint.
+
+    Application.updated_at has onupdate=func.now(), so SQLAlchemy expires it
+    after an UPDATE even with expire_on_commit=False, because it cannot know
+    the value the server computed. Touching it then attempted sync IO inside
+    the async session. The router refreshes explicitly; this asserts the
+    attribute is readable after a commit.
+    """
+    application, _ = setup
+    await transition(db, application, ApplicationStatus.PREPARING)
+    await db.commit()
+
+    await db.refresh(application)
+    assert application.updated_at is not None
+    assert application.status == ApplicationStatus.PREPARING

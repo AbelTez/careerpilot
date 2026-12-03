@@ -92,6 +92,36 @@ _EU_COUNTRIES = {
 _EU_ONLY = re.compile(r"\b(eu|european\s+union|eea|europe)[\s-]*(only|based|residents?)\b", re.I)
 
 
+# Reverse of the alias map, for rendering a code back as a name. The fact list
+# is the generator's only source of truth, so a bare code is dangerous: asked
+# to write from "Based in ET", a model rendered it as "based in Eastern Time".
+_CODE_TO_NAME: dict[str, str] = {}
+for _name, _code in _COUNTRY_ALIASES.items():
+    # Prefer the longest spelling, which is the real country name rather than
+    # an abbreviation like "usa" or "uk".
+    if _code not in _CODE_TO_NAME or len(_name) > len(_CODE_TO_NAME[_code]):
+        _CODE_TO_NAME[_code] = _name
+
+
+def country_name(code: str | None) -> str | None:
+    """A human country name for an ISO code, or the code if we do not know it."""
+    if not code:
+        return None
+    cleaned = code.strip()
+    if not cleaned:
+        return None
+    name = _CODE_TO_NAME.get(cleaned.upper())
+    if not name:
+        return cleaned
+    # Title case, but leave connecting words lowercase so a CV does not read
+    # "United States Of America".
+    small = {"of", "and", "the"}
+    words = name.split()
+    return " ".join(
+        w.title() if i == 0 or w not in small else w for i, w in enumerate(words)
+    )
+
+
 def to_country_code(value: str | None) -> str | None:
     """Best-effort ISO alpha-2 for a country name or code."""
     if not value:
