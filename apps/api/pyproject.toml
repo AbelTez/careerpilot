@@ -18,6 +18,9 @@ dependencies = [
     "pypdf>=5.1.0",
     # Sanitises job descriptions, which are untrusted third-party HTML.
     "nh3>=0.2.18",
+    # PDF rendering. Doc 00 lists it as the sanctioned LaTeX fallback, and its
+    # system libraries (pango, cairo) are far lighter than a TeX Live image.
+    "weasyprint>=62.0",
     "jinja2>=3.1.4",
     "prometheus-fastapi-instrumentator>=7.0.0",
     "sentry-sdk[fastapi]>=2.18.0",

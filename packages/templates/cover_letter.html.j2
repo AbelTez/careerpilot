@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>{{ name }} — Cover letter</title>
+<style>
+  @page { size: A4; margin: 22mm 20mm; }
+  body { font-family: Helvetica, Arial, sans-serif; font-size: 11pt;
+         color: #1E293B; line-height: 1.6; }
+  .from { color: #0F1B3D; font-weight: 600; }
+  .contact { color: #64748B; font-size: 9pt; margin: 2pt 0 18pt; }
+  .to { margin-bottom: 16pt; }
+  p { margin: 0 0 11pt; }
+  .sign { margin-top: 18pt; }
+</style>
+</head>
+<body>
+  <p class="from">{{ name }}</p>
+  {% if contact %}<p class="contact">{{ contact }}</p>{% endif %}
+  <p class="to">
+    {% if company %}{{ company }}<br>{% endif %}
+    Re: {{ job_title }}
+  </p>
+  {% for p in paragraphs %}<p>{{ p }}</p>{% endfor %}
+  <p class="sign">Kind regards,<br>{{ name }}</p>
+</body>
+</html>

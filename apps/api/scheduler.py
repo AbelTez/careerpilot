@@ -14,6 +14,9 @@ import logging
 from arq import create_pool
 from arq.connections import RedisSettings
 
+# Register every mapper, so a task touching a cross-module foreign key (for
+# example applications.organization_id -> organizations.id) resolves it.
+from app.core import models as _models  # noqa: F401
 from app.core.config import settings
 from app.discovery.tasks import discovery_job_key
 from app.observability.sentry import init_sentry

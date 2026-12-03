@@ -1,0 +1,54 @@
+{#- CV template (doc 08 palette: navy #0F1B3D, teal #14B8A6). -#}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>{{ name }} — CV</title>
+<style>
+  @page { size: A4; margin: 18mm 16mm; }
+  body { font-family: Helvetica, Arial, sans-serif; font-size: 10.5pt;
+         color: #1E293B; line-height: 1.45; }
+  h1 { font-size: 20pt; color: #0F1B3D; margin: 0; letter-spacing: -0.2pt; }
+  .headline { color: #14B8A6; font-weight: 600; font-size: 11pt; margin: 2pt 0 0; }
+  .contact { color: #64748B; font-size: 9pt; margin: 4pt 0 0; }
+  h2 { font-size: 10pt; text-transform: uppercase; letter-spacing: 0.6pt;
+       color: #0F1B3D; margin: 14pt 0 5pt; padding-bottom: 2pt;
+       border-bottom: 0.7pt solid #CBD5E1; }
+  ul { margin: 0; padding-left: 14pt; }
+  li { margin-bottom: 3pt; }
+  .summary { margin: 8pt 0 0; }
+  .skills { color: #334155; }
+</style>
+</head>
+<body>
+  <header>
+    <h1>{{ name }}</h1>
+    {% if headline %}<p class="headline">{{ headline }}</p>{% endif %}
+    {% if contact %}<p class="contact">{{ contact }}</p>{% endif %}
+  </header>
+
+  {% if summary %}
+  <p class="summary">{{ summary }}</p>
+  {% endif %}
+
+  {% if experience_bullets %}
+  <h2>Experience</h2>
+  <ul>{% for b in experience_bullets %}<li>{{ b }}</li>{% endfor %}</ul>
+  {% endif %}
+
+  {% if project_bullets %}
+  <h2>Projects</h2>
+  <ul>{% for b in project_bullets %}<li>{{ b }}</li>{% endfor %}</ul>
+  {% endif %}
+
+  {% if educations %}
+  <h2>Education</h2>
+  <ul>{% for e in educations %}<li>{{ e }}</li>{% endfor %}</ul>
+  {% endif %}
+
+  {% if skills %}
+  <h2>Skills</h2>
+  <p class="skills">{{ skills | join(' · ') }}</p>
+  {% endif %}
+</body>
+</html>
