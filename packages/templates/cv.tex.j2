@@ -1,0 +1,49 @@
+% CV template for latexmk (doc 03). Used when CV_RENDERER=latex.
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=18mm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{enumitem}
+\usepackage[dvipsnames]{xcolor}
+\usepackage{titlesec}
+\usepackage[hidelinks]{hyperref}
+\definecolor{navy}{HTML}{0F1B3D}
+\definecolor{teal}{HTML}{14B8A6}
+\definecolor{slate}{HTML}{64748B}
+\titleformat{\section}{\normalsize\bfseries\color{navy}\MakeUppercase}{}{0pt}{}[\vspace{-6pt}\rule{\linewidth}{0.4pt}]
+\titlespacing{\section}{0pt}{10pt}{4pt}
+\setlist[itemize]{leftmargin=12pt,itemsep=1pt,topsep=2pt}
+\pagestyle{empty}
+\begin{document}
+{\LARGE\bfseries\color{navy} {{ name }}}\\[2pt]
+{% if headline %}{\color{teal}\bfseries {{ headline }}}\\[2pt]{% endif %}
+{% if contact %}{\small\color{slate} {{ contact }}}{% endif %}
+\vspace{6pt}
+
+{% if summary %}{{ summary }}\vspace{4pt}{% endif %}
+
+{% if experience_bullets %}
+\section{Experience}
+\begin{itemize}
+{% for b in experience_bullets %}\item {{ b }}
+{% endfor %}\end{itemize}
+{% endif %}
+
+{% if project_bullets %}
+\section{Projects}
+\begin{itemize}
+{% for b in project_bullets %}\item {{ b }}
+{% endfor %}\end{itemize}
+{% endif %}
+
+{% if educations %}
+\section{Education}
+\begin{itemize}
+{% for e in educations %}\item {{ e }}
+{% endfor %}\end{itemize}
+{% endif %}
+
+{% if skills %}
+\section{Skills}
+{{ skills | join(' $\cdot$ ') }}
+{% endif %}
+\end{document}

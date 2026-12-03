@@ -92,6 +92,18 @@ export default async function DashboardPage() {
         </div>
         <div className="flex items-center gap-3">
           <Link
+            href="/matches"
+            className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+          >
+            Matches
+          </Link>
+          <Link
+            href="/applications"
+            className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+          >
+            Applications
+          </Link>
+          <Link
             href="/jobs"
             className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
           >
@@ -177,6 +189,18 @@ export default async function DashboardPage() {
               Eligibility filtering and match scores arrive in week 3.
             </p>
           </div>
+          <Link
+            href="/matches"
+            className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+          >
+            Matches
+          </Link>
+          <Link
+            href="/applications"
+            className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+          >
+            Applications
+          </Link>
           <Link
             href="/jobs"
             className="text-sm font-medium text-[#14B8A6] hover:underline"

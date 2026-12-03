@@ -230,3 +230,22 @@ def test_the_scanned_quote_is_short_enough_to_display() -> None:
     result = scan_posting_eligibility("Great role. " + "Open worldwide. " + "x" * 50)
     assert result is not None
     assert len(result[1]) <= 200
+
+
+def test_country_codes_render_as_names_for_the_fact_list() -> None:
+    """A bare code is ambiguous to a model writing prose.
+
+    Asked to write from the fact "Based in ET", a 7B model produced "based in
+    Eastern Time" and the fact check accepted it, because the claim did match
+    the (terse) fact. Spelling the country out removes the ambiguity at source.
+    """
+    from app.intelligence.eligibility import country_name
+
+    assert country_name("ET") == "Ethiopia"
+    assert country_name("GB") == "United Kingdom"
+    assert country_name("US") == "United States of America"
+    assert country_name("DE") == "Germany"
+    # Unknown codes pass through rather than being invented.
+    assert country_name("ZZ") == "ZZ"
+    assert country_name(None) is None
+    assert country_name("  ") is None

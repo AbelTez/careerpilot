@@ -390,3 +390,148 @@ export async function refreshMatches(
     body: JSON.stringify({ limit, synchronous: true }),
   });
 }
+
+/* ----------------------------------------------------------- applications */
+
+export interface Claim {
+  text: string;
+  facts: string[];
+  verdict: string;
+  note?: string | null;
+}
+
+export interface ApplicationDocument {
+  id: string;
+  kind: string;
+  content_md: string | null;
+  version: number;
+  created_at: string;
+  fact_check: { claims?: Claim[] } | null;
+  has_pdf: boolean;
+}
+
+export interface ApplicationEvent {
+  from_status: string | null;
+  to_status: string | null;
+  actor: string | null;
+  note: string | null;
+  created_at: string;
+}
+
+export interface VerifiedFact {
+  id: string;
+  kind: string;
+  text: string;
+}
+
+export interface ApplicationSummary {
+  id: string;
+  match_id: string | null;
+  status: string;
+  job_title: string | null;
+  company: string | null;
+  apply_url: string | null;
+  score: number | null;
+  band: string | null;
+  approved_hash: string | null;
+  documents_hash: string | null;
+  updated_at: string;
+}
+
+export interface ApplicationDetail extends ApplicationSummary {
+  documents: ApplicationDocument[];
+  events: ApplicationEvent[];
+  facts: VerifiedFact[];
+  unsupported_claims: number;
+  can_approve: boolean;
+  allowed_transitions: string[];
+}
+
+export interface PrepareResponse {
+  application_id: string;
+  status: string;
+  message: string;
+  unsupported_claims: number;
+}
+
+export async function prepareApplication(
+  accessToken: string,
+  matchId: string
+): Promise<PrepareResponse> {
+  return fetchApi<PrepareResponse>(`/matches/${matchId}/prepare`, accessToken, {
+    method: "POST",
+  });
+}
+
+export async function getApplications(
+  accessToken: string,
+  status?: string
+): Promise<ApplicationSummary[]> {
+  const q = status ? `?status=${encodeURIComponent(status)}` : "";
+  return fetchApi<ApplicationSummary[]>(`/applications${q}`, accessToken);
+}
+
+export async function getApplication(
+  accessToken: string,
+  id: string
+): Promise<ApplicationDetail> {
+  return fetchApi<ApplicationDetail>(`/applications/${id}`, accessToken);
+}
+
+export async function updateDocument(
+  accessToken: string,
+  applicationId: string,
+  documentId: string,
+  contentMd: string
+): Promise<ApplicationDocument> {
+  return fetchApi<ApplicationDocument>(
+    `/applications/${applicationId}/documents/${documentId}`,
+    accessToken,
+    { method: "PUT", body: JSON.stringify({ content_md: contentMd }) }
+  );
+}
+
+export async function requestApproval(
+  accessToken: string,
+  id: string
+): Promise<ApplicationSummary> {
+  return fetchApi<ApplicationSummary>(
+    `/applications/${id}/request-approval`,
+    accessToken,
+    { method: "POST" }
+  );
+}
+
+export async function approveApplication(
+  accessToken: string,
+  id: string,
+  documentsHash: string
+): Promise<ApplicationSummary> {
+  return fetchApi<ApplicationSummary>(`/applications/${id}/approve`, accessToken, {
+    method: "POST",
+    body: JSON.stringify({ documents_hash: documentsHash, channel: "web" }),
+  });
+}
+
+export async function markSubmitted(
+  accessToken: string,
+  id: string
+): Promise<ApplicationSummary> {
+  return fetchApi<ApplicationSummary>(
+    `/applications/${id}/mark-submitted`,
+    accessToken,
+    { method: "POST" }
+  );
+}
+
+export async function changeApplicationStatus(
+  accessToken: string,
+  id: string,
+  status: string,
+  note?: string
+): Promise<ApplicationSummary> {
+  return fetchApi<ApplicationSummary>(`/applications/${id}/status`, accessToken, {
+    method: "POST",
+    body: JSON.stringify({ status, note: note ?? null }),
+  });
+}

@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getMatch, type MatchDetail } from "@/lib/api";
 import { BandPill, ScoreRing } from "@/components/score-ring";
 import { DismissMatchButton } from "@/components/dismiss-match-button";
+import { PrepareApplicationButton } from "@/components/prepare-application-button";
 
 export const dynamic = "force-dynamic";
 
@@ -147,6 +148,21 @@ export default async function MatchDetailPage({
         )}
       </section>
 
+      {/* Doc 08 screen 5: Prepare is the primary action, and only for a job
+          the candidate can actually apply to. */}
+      {!ineligible && (
+        <section className="mt-6 rounded-xl border border-[#14B8A6]/40 bg-teal-50/40 p-5">
+          <h2 className="text-sm font-semibold text-[#0F1B3D]">
+            Ready to apply?
+          </h2>
+          <p className="mt-1 mb-3 text-sm text-slate-600">
+            We write a CV and cover letter from your verified profile only, then
+            fact-check every claim. Nothing is sent without your approval.
+          </p>
+          <PrepareApplicationButton matchId={match.id} />
+        </section>
+      )}
+
       <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_380px]">
         <section className="order-2 lg:order-1">
           <h2 className="text-sm font-semibold text-slate-500">
@@ -277,8 +293,8 @@ export default async function MatchDetailPage({
       </div>
 
       <p className="mt-8 text-xs text-slate-400">
-        Tailored CV and cover letter generation arrives in week 4. Nothing is
-        submitted without your explicit approval.
+        Nothing is submitted without your explicit approval, and you always
+        submit on the employer&apos;s own site.
       </p>
     </main>
   );
