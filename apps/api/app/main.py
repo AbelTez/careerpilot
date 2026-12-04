@@ -6,6 +6,7 @@ from app.applications.router import router as applications_router
 from app.core.config import settings
 from app.core.errors import register_exception_handlers
 from app.discovery.router import router as discovery_router
+from app.integrations.router import router as integrations_router
 from app.intelligence.router import router as matches_router
 from app.notifications.router import router as notifications_router
 from app.observability.sentry import init_sentry
@@ -41,6 +42,7 @@ def create_app() -> FastAPI:
     api_v1.include_router(matches_router)
     api_v1.include_router(applications_router)
     api_v1.include_router(notifications_router)
+    api_v1.include_router(integrations_router)
     app.include_router(api_v1)
 
     @app.get("/health", tags=["system"])

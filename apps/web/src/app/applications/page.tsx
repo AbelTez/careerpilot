@@ -1,19 +1,10 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { FileText } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { getApplications, type ApplicationSummary } from "@/lib/api";
+import { TrackerBoard } from "@/components/tracker-board";
 
 export const dynamic = "force-dynamic";
-
-// Doc 08 screen 7: the tracker columns, in lifecycle order.
-const COLUMNS: { label: string; statuses: string[] }[] = [
-  { label: "Preparing", statuses: ["MATCHED", "PREPARING", "FAILED"] },
-  { label: "Ready", statuses: ["DRAFT_READY", "PENDING_APPROVAL"] },
-  { label: "Approved", statuses: ["APPROVED"] },
-  { label: "Submitted", statuses: ["SUBMITTED"] },
-  { label: "Outcome", statuses: ["INTERVIEW", "OFFER", "REJECTED", "CANCELLED"] },
-];
 
 export default async function ApplicationsPage() {
   const supabase = await createClient();
@@ -78,44 +69,8 @@ export default async function ApplicationsPage() {
         </p>
       )}
 
-      {applications.length > 0 && (
-        <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-          {COLUMNS.map((col) => {
-            const items = applications.filter((a) => col.statuses.includes(a.status));
-            return (
-              <section key={col.label}>
-                <h2 className="flex items-center justify-between text-xs font-semibold tracking-wide text-slate-500 uppercase">
-                  {col.label}
-                  <span className="rounded-full bg-slate-100 px-2 text-slate-600">
-                    {items.length}
-                  </span>
-                </h2>
-                <ul className="mt-2 space-y-2">
-                  {items.map((a) => (
-                    <li key={a.id}>
-                      <Link
-                        href={`/applications/${a.id}`}
-                        className="block rounded-xl border border-slate-200 bg-white p-3 transition hover:border-[#14B8A6]"
-                      >
-                        <p className="text-sm font-medium text-[#0F1B3D]">
-                          {a.job_title ?? "Application"}
-                        </p>
-                        <p className="mt-0.5 text-xs text-slate-500">
-                          {a.company ?? "Unknown"}
-                        </p>
-                        <p className="mt-1 flex items-center gap-1 text-xs text-slate-400">
-                          <FileText className="h-3 w-3" />
-                          {a.status.replace(/_/g, " ").toLowerCase()}
-                        </p>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            );
-          })}
-        </div>
-      )}
+      {applications.length > 0 && <TrackerBoard applications={applications} />}
+
     </main>
   );
 }

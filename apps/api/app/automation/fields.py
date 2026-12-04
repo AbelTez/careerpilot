@@ -10,6 +10,54 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from enum import StrEnum
+
+
+class Platform(StrEnum):
+    """Which ATS a form belongs to, inferred from its URL."""
+
+    GREENHOUSE = "greenhouse"
+    LEVER = "lever"
+    GENERIC = "generic"
+
+
+def platform_for(url: str | None) -> Platform:
+    host = (url or "").lower()
+    if "greenhouse.io" in host:
+        return Platform.GREENHOUSE
+    if "lever.co" in host:
+        return Platform.LEVER
+    return Platform.GENERIC
+
+
+# Voluntary self-identification fields. The assistant must never touch these,
+# whatever the profile contains: they are the candidate's own disclosure to
+# make, they are legally sensitive, and a wrong value is worse than a blank.
+# Checked against both labels and input names, because real forms expose them
+# as eeo[race], #gender, #hispanic_ethnicity and similar.
+SENSITIVE_PATTERNS: tuple[str, ...] = (
+    r"\beeo\b",
+    r"\bgender\b",
+    r"\brace\b",
+    r"\bethnicity\b",
+    r"\bhispanic\b",
+    r"\bdisabilit",
+    r"\bveteran\b",
+    r"\bsexual\s+orientation\b",
+    r"\btransgender\b",
+    r"\bpronouns?\b",
+    r"\bdate\s+of\s+birth\b",
+    r"\bage\b",
+    r"\bsalary\s+history\b",
+    r"\bsignature\b",
+)
+
+_SENSITIVE_RE = re.compile("|".join(SENSITIVE_PATTERNS), re.IGNORECASE)
+
+
+def is_sensitive(label_or_name: str) -> bool:
+    """True for a field the assistant must leave entirely alone."""
+    return bool(_SENSITIVE_RE.search(label_or_name or ""))
 
 
 @dataclass(frozen=True, slots=True)
@@ -75,6 +123,57 @@ TEXT_FIELDS: tuple[FieldSpec, ...] = (
         kind="url",
     ),
 )
+
+# Captured from a live GitLab Greenhouse form: standard fields carry ids but
+# no name attributes, and custom questions use dynamic ids like
+# #question_38115708002, so those can only be reached by label.
+GREENHOUSE_CSS: dict[str, tuple[str, ...]] = {
+    "first_name": ("input#first_name",),
+    "last_name": ("input#last_name",),
+    "email": ("input#email",),
+    "phone": ("input#phone",),
+    "location": ("input#country", "input#location"),
+    "resume": ("input[type='file']#resume",),
+    "cover_letter": ("input[type='file']#cover_letter",),
+}
+
+# Captured from a live Lever form: it asks for one "Full name" rather than
+# first and last, uses name attributes, and its questions are
+# cards[uuid][fieldN], again reachable only by label.
+LEVER_CSS: dict[str, tuple[str, ...]] = {
+    "full_name": ("input[name='name']",),
+    "email": ("input[name='email']",),
+    "phone": ("input[name='phone']",),
+    "location": ("input[name='location']",),
+    "resume": (
+        "input#resume-upload-input",
+        "input[name='resume']",
+        "input[data-qa='input-resume']",
+    ),
+}
+
+# Lever has no separate cover-letter upload, and asks for one combined name.
+PLATFORM_SKIP: dict[Platform, frozenset[str]] = {
+    Platform.LEVER: frozenset({"first_name", "last_name", "cover_letter"}),
+    Platform.GREENHOUSE: frozenset({"full_name"}),
+    Platform.GENERIC: frozenset(),
+}
+
+
+def selectors_for(spec: FieldSpec, platform: Platform) -> tuple[str, ...]:
+    """Platform selectors first, then the generic fallbacks."""
+    table = {
+        Platform.GREENHOUSE: GREENHOUSE_CSS,
+        Platform.LEVER: LEVER_CSS,
+        Platform.GENERIC: {},
+    }[platform]
+    return tuple(dict.fromkeys(table.get(spec.key, ()) + spec.css))
+
+
+def skip_for_platform(key: str, platform: Platform) -> bool:
+    """Whether a field does not exist on this platform's form."""
+    return key in PLATFORM_SKIP.get(platform, frozenset())
+
 
 FILE_FIELDS: tuple[FieldSpec, ...] = (
     FieldSpec(

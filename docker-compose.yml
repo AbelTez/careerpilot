@@ -105,9 +105,20 @@ services:
       - "5678:5678"
     volumes:
       - n8n_data:/home/node/.n8n
+      # Committed workflow exports, so a wiped container can be restored.
+      - ./infra/n8n/workflows:/workflows:ro
     environment:
       - N8N_BASIC_AUTH_ACTIVE=true
       - GENERIC_TIMEZONE=Africa/Addis_Ababa
+      # A Code node verifies the signature with this, and HTTP Request nodes
+      # authenticate with the scoped token. Credentials for SMTP and Sheets
+      # belong in n8n's own credential store, not here (doc 15).
+      - N8N_WEBHOOK_HMAC_SECRET=${N8N_WEBHOOK_HMAC_SECRET}
+      - CAREERPILOT_API_TOKEN=${N8N_API_TOKEN}
+      # From inside the compose network the API is reachable by service name.
+      - CAREERPILOT_API_URL=http://api:8000
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     profiles: ["full"]
 
   latex:
