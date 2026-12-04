@@ -20,6 +20,7 @@ from app.discovery.connectors.registry import active_sources, build_connector
 from app.discovery.models import Company, DiscoveryRun, Job, JobSource
 from app.discovery.normalise import normalise_company, normalise_job
 from app.discovery.schemas import NormalisedJob
+from app.integrations.events import EventName, emit
 from app.intelligence.models import JobRequirement
 
 logger = logging.getLogger("careerpilot.discovery")
@@ -175,6 +176,23 @@ async def run_source(
     run.finished_at = datetime.now(UTC)
     await db.commit()
     await db.refresh(run)
+
+    # Doc 15: side integrations only. A webhook that fails never affects the
+    # run, which has already been committed above.
+    await emit(
+        EventName.DISCOVERY_COMPLETED
+        if run.status == "succeeded"
+        else EventName.DISCOVERY_FAILED,
+        {
+            "run_id": str(run.id),
+            "source": source.name,
+            "status": run.status,
+            "fetched": run.fetched_count,
+            "new": run.new_count,
+            "deduped": run.deduped_count,
+            "error": run.error_message,
+        },
+    )
     return run
 
 

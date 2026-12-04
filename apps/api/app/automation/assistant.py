@@ -20,12 +20,16 @@ from app.automation.fields import (
     FILE_FIELDS,
     TEXT_FIELDS,
     FieldSpec,
-    known_question_key,
+    is_sensitive,
     looks_like_captcha,
     looks_like_login_wall,
     match_field,
     normalise_label,
+    platform_for,
+    selectors_for,
+    skip_for_platform,
 )
+from app.automation.questions import match_question
 from app.automation.schemas import (
     AssistOutcome,
     AssistSessionResult,
@@ -66,6 +70,9 @@ class AssistContext:
     cover_letter_path: Path | None = None
     approved_answers: dict[str, str] = field(default_factory=dict)
     trace_dir: Path | None = None
+    # Optional: enables doc 14's model-matched screening questions. Without it
+    # only the regex-known questions are answered, which is still safe.
+    gateway: Any | None = None
 
 
 class SessionRecorder:
@@ -199,8 +206,17 @@ async def _answer_questions(
             continue
         if match_field(text, TEXT_FIELDS) or match_field(text, FILE_FIELDS):
             continue  # a standard field, already attempted
+        if looks_like_captcha(text):
+            continue  # already reported as a blocker
 
-        key = known_question_key(text)
+        # Voluntary self-identification: skipped silently, not even listed as
+        # an open question, because it is not the assistant's business.
+        if is_sensitive(text) or is_sensitive(target_id):
+            rec.log(AssistStep.PAUSED, f"skipped a voluntary field: {text[:60]}")
+            handled.add(folded)
+            continue
+
+        key, reason = await match_question(ctx.gateway, text, ctx.approved_answers)
         answer = ctx.approved_answers.get(key or "")
         if key and answer:
             filled = await _fill_by_label(page, text, answer)
@@ -210,23 +226,16 @@ async def _answer_questions(
                 except Exception:  # noqa: BLE001
                     filled = False
             if filled:
-                rec.log(AssistStep.QUESTION_ANSWERED, f"{text[:70]} = {answer[:40]}")
+                rec.log(
+                    AssistStep.QUESTION_ANSWERED,
+                    f"{text[:70]} = {answer[:40]} ({reason})",
+                )
                 handled.add(folded)
                 continue
+            reason = "Found an answer but could not fill the field."
 
         # Doc 14 rule 5: anything uncertain is the user's, not ours.
-        if looks_like_captcha(text):
-            continue  # already reported as a blocker
-        rec.unanswered.append(
-            UnansweredQuestion(
-                label=text[:200],
-                reason=(
-                    "No approved answer for this question."
-                    if key
-                    else "This needs your own words."
-                ),
-            )
-        )
+        rec.unanswered.append(UnansweredQuestion(label=text[:200], reason=reason))
         rec.note_pause(PauseReason.UNKNOWN_QUESTION, text[:70])
 
 
@@ -259,8 +268,15 @@ async def run_assist_session(
 
             await _detect_blockers(page, rec)
 
+            # Greenhouse asks for first and last name, Lever for one full
+            # name, so the wrong pair would be filled on either without this.
+            platform = platform_for(ctx.apply_url)
+            rec.log(AssistStep.OPENED, f"detected {platform.value} form")
+
             handled: set[str] = set()
             for spec in TEXT_FIELDS:
+                if skip_for_platform(spec.key, platform):
+                    continue
                 value = ctx.values.get(spec.key)
                 if not value:
                     continue
@@ -269,12 +285,14 @@ async def run_assist_session(
                     rec.note_filled(label_used, value)
                     handled.add(normalise_label(label_used))
                     continue
-                selector = await _fill_by_css(page, spec.css, value)
+                selector = await _fill_by_css(
+                    page, selectors_for(spec, platform), value
+                )
                 if selector:
                     rec.note_filled(spec.key, value, selector)
                     handled.add(normalise_label(label_used))
 
-            await _upload_files(page, ctx, rec)
+            await _upload_files(page, ctx, rec, platform)
             await _answer_questions(page, ctx, rec, handled)
 
             # Doc 14 rule 4. Highlight, never click.
@@ -329,7 +347,9 @@ async def run_assist_session(
     )
 
 
-async def _upload_files(page: Any, ctx: AssistContext, rec: SessionRecorder) -> None:
+async def _upload_files(
+    page: Any, ctx: AssistContext, rec: SessionRecorder, platform: Any
+) -> None:
     """Attach the approved PDFs, reporting a failure rather than hiding it."""
     for spec, path in (
         (FILE_FIELDS[0], ctx.resume_path),
@@ -337,7 +357,9 @@ async def _upload_files(page: Any, ctx: AssistContext, rec: SessionRecorder) -> 
     ):
         if path is None or not path.is_file():
             continue
-        if not await _set_input_files(page, spec, path):
+        if skip_for_platform(spec.key, platform):
+            continue  # Lever has no separate cover-letter upload
+        if not await _set_input_files(page, spec, path, platform):
             rec.note_pause(
                 PauseReason.UPLOAD_FAILED, f"could not attach the {spec.key}"
             )
@@ -346,8 +368,15 @@ async def _upload_files(page: Any, ctx: AssistContext, rec: SessionRecorder) -> 
         rec.log(AssistStep.FILE_UPLOADED, f"{spec.key} = {path.name}")
 
 
-async def _set_input_files(page: Any, spec: FieldSpec, path: Path) -> bool:
-    for selector in spec.css:
+async def _set_input_files(
+    page: Any, spec: FieldSpec, path: Path, platform: Any = None
+) -> bool:
+    # Real forms hide the file input and show a styled button instead
+    # (Greenhouse uses class="visually-hidden", Lever
+    # "invisible-resume-upload"). set_input_files works on a hidden input, so
+    # the selectors are tried directly rather than clicking the button.
+    candidates = selectors_for(spec, platform) if platform else spec.css
+    for selector in candidates:
         try:
             await page.set_input_files(selector, str(path), timeout=FILL_TIMEOUT_MS)
             return True

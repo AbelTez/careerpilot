@@ -118,9 +118,34 @@
       <input type="text" id="notice_period" name="notice_period">
 
       <!-- Deliberately unanswerable from a profile: forces the handover. -->
+      <label class="req" for="earliest_start">When could you start with us?</label>
+      <input type="text" id="earliest_start" name="earliest_start">
+
       <label class="req" for="why_northwind">Describe a time you disagreed with a technical decision by your manager, and what happened.</label>
       <textarea id="why_northwind" name="why_northwind" rows="4"></textarea>
       <p class="hint">This one needs you.</p>
+    </fieldset>
+
+    <fieldset>
+      <legend>Voluntary self-identification</legend>
+      <p class="hint">
+        Optional and never required. The apply assistant leaves this entirely
+        to you.
+      </p>
+      <label for="gender">Gender</label>
+      <select id="gender" name="eeo[gender]">
+        <option value="">Decline to self-identify</option>
+        <option value="female">Female</option>
+        <option value="male">Male</option>
+        <option value="nonbinary">Non-binary</option>
+      </select>
+
+      <label for="veteran_status">Veteran Status</label>
+      <select id="veteran_status" name="eeo[veteran]">
+        <option value="">Decline to self-identify</option>
+        <option value="yes">I am a veteran</option>
+        <option value="no">I am not a veteran</option>
+      </select>
     </fieldset>
 
     <fieldset>

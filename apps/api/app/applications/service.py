@@ -30,6 +30,7 @@ from app.applications.state import (
 )
 from app.core.errors import AppError
 from app.documents.service import application_hash, unsupported_count
+from app.integrations.events import EventName, emit
 
 logger = logging.getLogger("careerpilot.applications")
 
@@ -81,7 +82,24 @@ async def transition(
         note=note,
     )
     await db.flush()
+
+    if new_status in OUTCOME_STATUSES:
+        await emit(
+            EventName.OUTCOME_RECORDED,
+            {
+                "application_id": str(application.id),
+                "outcome": new_status.value,
+                "note": note,
+            },
+        )
     return application
+
+
+OUTCOME_STATUSES = {
+    ApplicationStatus.INTERVIEW,
+    ApplicationStatus.OFFER,
+    ApplicationStatus.REJECTED,
+}
 
 
 def allowed_next(status: str) -> list[str]:
@@ -183,6 +201,16 @@ async def approve(
     )
     db.add(approval)
     await db.flush()
+
+    await emit(
+        EventName.APPLICATION_APPROVED,
+        {
+            "application_id": str(application.id),
+            "channel": channel,
+            # The hash, not the documents: n8n never sees CV text (doc 15).
+            "documents_hash": current,
+        },
+    )
     return approval
 
 
@@ -217,6 +245,10 @@ async def mark_submitted(
             "The documents changed after approval. Approve the current version first.",
             409,
         )
-    return await transition(
+    result = await transition(
         db, application, ApplicationStatus.SUBMITTED, actor="user", note=note
     )
+    await emit(
+        EventName.APPLICATION_SUBMITTED, {"application_id": str(application.id)}
+    )
+    return result

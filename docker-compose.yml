@@ -105,9 +105,26 @@ services:
       - "5678:5678"
     volumes:
       - n8n_data:/home/node/.n8n
+      # Committed workflow exports, so a wiped container can be restored.
+      - ./infra/n8n/workflows:/workflows:ro
     environment:
-      - N8N_BASIC_AUTH_ACTIVE=true
+      # n8n 1.0 removed N8N_BASIC_AUTH_*; the owner account set up on first
+      # run is the login now. This key encrypts the stored credentials, so
+      # pinning it lets SMTP and Google survive a wiped volume.
+      - N8N_ENCRYPTION_KEY=${N8N_ENCRYPTION_KEY}
       - GENERIC_TIMEZONE=Africa/Addis_Ababa
+      # A Code node verifies the signature with this, and HTTP Request nodes
+      # authenticate with the scoped token. Credentials for SMTP and Sheets
+      # belong in n8n's own credential store, not here (doc 15).
+      - N8N_WEBHOOK_HMAC_SECRET=${N8N_WEBHOOK_HMAC_SECRET}
+      - CAREERPILOT_API_TOKEN=${N8N_API_TOKEN}
+      # Service name works when the api service runs in compose. For host-run
+      # uvicorn, set CAREERPILOT_API_URL=http://host.docker.internal:8000 in
+      # .env and bind uvicorn with --host 0.0.0.0: the container cannot reach
+      # a server listening only on 127.0.0.1.
+      - CAREERPILOT_API_URL=${CAREERPILOT_API_URL:-http://api:8000}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     profiles: ["full"]
 
   latex:
