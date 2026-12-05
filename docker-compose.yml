@@ -101,6 +101,9 @@ services:
 
   n8n:
     image: n8nio/n8n
+    # Workflow 1 is a 07:00 cron, so n8n has to come back after a reboot or
+    # the digest silently never fires.
+    restart: unless-stopped
     ports:
       - "5678:5678"
     volumes:
