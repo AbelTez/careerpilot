@@ -9,10 +9,11 @@ import { createClient } from "@/lib/supabase/server";
  *  - `?code=...`                 the OAuth (Google) round-trip, exchanged for a session
  *  - `?token_hash=...&type=...`  a confirmation link that was clicked
  *
- * Sign-in and registration are email and password, and a new account is
- * confirmed by typing the emailed code on /login. This route still accepts the
- * clicked-link form, because Supabase's confirmation email can carry both the
- * code and a link, and someone will always click the link.
+ * Registration and email verification no longer come through here at all:
+ * our own API creates the account and emails the code, so Supabase sends no
+ * mail and there is no confirmation link to click. What remains is the OAuth
+ * round-trip, plus the token_hash branch for a link Supabase may still send
+ * for a flow added later, such as password recovery.
  *
  * It can also send `?error_description=...`, which is surfaced rather than
  * swallowed. A session returned in the URL fragment never reaches the server

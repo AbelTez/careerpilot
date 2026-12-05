@@ -4,6 +4,11 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { Mail, Lock, ArrowRight, ShieldCheck, KeyRound } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import {
+  registerAccount,
+  resendVerificationCode,
+  verifyEmailCode,
+} from "@/lib/api";
 
 /** Where a verified new account goes, and where a returning sign-in goes. */
 const AFTER_SIGNUP = "/onboarding";
@@ -123,10 +128,18 @@ export default function LoginPage() {
       // An unverified account is not a dead end: send them straight to the
       // code step rather than making them work out what went wrong.
       if (/email not confirmed/i.test(pwError.message)) {
-        await supabase.auth.resend({ type: "signup", email });
-        setCooldown(RESEND_COOLDOWN_SECONDS);
+        // Not a dead end: send a fresh code and show the code step, since
+        // that is the person's next action either way.
+        try {
+          const pending = await resendVerificationCode(email);
+          setCooldown(pending.resend_after_seconds || RESEND_COOLDOWN_SECONDS);
+          setMessage(`We sent a verification code to ${email}.`);
+        } catch {
+          setMessage(
+            `This email still needs confirming. Request a code below.`
+          );
+        }
         setView("verify");
-        setMessage(`We sent a verification code to ${email}.`);
         return;
       }
       throw pwError;
@@ -142,32 +155,34 @@ export default function LoginPage() {
       throw new Error("Those passwords do not match.");
     }
 
-    const supabase = createClient();
-    const { data, error: signUpError } = await supabase.auth.signUp({
-      email,
-      password,
-    });
-    if (signUpError) throw signUpError;
-
-    // With email confirmation switched off the account is usable immediately,
-    // so skip the code step rather than waiting for an email that never comes.
-    if (data.session) {
-      window.location.href = AFTER_SIGNUP;
-      return;
-    }
-    setCooldown(RESEND_COOLDOWN_SECONDS);
+    // Our API creates the account and emails the code over our own SMTP.
+    // Supabase stays the user store but sends nothing, so its template and
+    // its per-hour cap are no longer in the way.
+    const pending = await registerAccount(email, password);
+    setCooldown(pending.resend_after_seconds || RESEND_COOLDOWN_SECONDS);
     setView("verify");
     setMessage(`We sent a verification code to ${email}. Enter it to finish.`);
   }
 
   async function handleVerify() {
+    // Confirming the address is ours to do; the session still comes from
+    // Supabase, which refuses a password sign-in until the address is
+    // confirmed. So verify first, then sign in with the password already in
+    // hand and land in onboarding with a real session.
+    await verifyEmailCode(email, code.trim());
+
     const supabase = createClient();
-    const { error: otpError } = await supabase.auth.verifyOtp({
+    const { error: signInError } = await supabase.auth.signInWithPassword({
       email,
-      token: code.trim(),
-      type: "signup",
+      password,
     });
-    if (otpError) throw otpError;
+    if (signInError) {
+      // Verified, but something went wrong signing in. Send them to the
+      // sign-in form rather than leaving them on a dead code screen.
+      setView("signin");
+      setMessage("Your email is confirmed. Sign in to continue.");
+      return;
+    }
     window.location.href = AFTER_SIGNUP;
   }
 
@@ -192,13 +207,8 @@ export default function LoginPage() {
     setLoading(true);
     reset();
     try {
-      const supabase = createClient();
-      const { error: resendError } = await supabase.auth.resend({
-        type: "signup",
-        email,
-      });
-      if (resendError) throw resendError;
-      setCooldown(RESEND_COOLDOWN_SECONDS);
+      const pending = await resendVerificationCode(email);
+      setCooldown(pending.resend_after_seconds || RESEND_COOLDOWN_SECONDS);
       setMessage(`A new code is on its way to ${email}.`);
     } catch (err) {
       setError(

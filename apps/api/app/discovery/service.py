@@ -32,9 +32,9 @@ STALE_AFTER = timedelta(hours=30)
 # A posting with no expires_at that the source keeps re-listing is caught by
 # neither rule above: there is no deadline to pass, and last_seen_at keeps
 # refreshing. Some boards never retire a listing, so without an age ceiling a
-# role posted half a year ago stays on the candidate's list forever. Applying
+# role posted months ago stays on the candidate's list forever. Applying
 # to one of those is exactly the wasted effort the product exists to prevent.
-MAX_POSTING_AGE = timedelta(days=90)
+MAX_POSTING_AGE = timedelta(days=7)
 
 
 async def _company_id(db: AsyncSession, name: str) -> Any:

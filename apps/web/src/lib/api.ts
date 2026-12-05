@@ -30,6 +30,69 @@ function getApiBaseUrl(): string {
   return process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000";
 }
 
+async function unwrapError(res: Response): Promise<never> {
+  let message = `API request failed (${res.status})`;
+  try {
+    const body = (await res.json()) as { error?: { code?: string; message?: string } };
+    if (body.error?.message) message = body.error.message;
+  } catch {
+    // Fall back to the status line.
+  }
+  throw new Error(message);
+}
+
+/**
+ * Calls an endpoint that has no signed-in user yet.
+ *
+ * Registration and email verification happen before any session exists, so
+ * they cannot go through fetchApi -- there is no token to send.
+ */
+export async function fetchPublicApi<T>(
+  path: string,
+  body: unknown,
+  init?: RequestInit
+): Promise<T> {
+  const baseUrl = getApiBaseUrl().replace(/\/$/, "");
+  const res = await fetch(`${baseUrl}/api/v1${path}`, {
+    method: "POST",
+    ...init,
+    headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
+    body: JSON.stringify(body),
+    cache: "no-store",
+  });
+  if (!res.ok) return unwrapError(res);
+  return (await res.json()) as T;
+}
+
+export type PendingVerification = {
+  email: string;
+  expires_in_seconds: number;
+  resend_after_seconds: number;
+};
+
+/** Creates the account and emails a one-time code over our own SMTP. */
+export async function registerAccount(
+  email: string,
+  password: string
+): Promise<PendingVerification> {
+  return fetchPublicApi<PendingVerification>("/auth/register", { email, password });
+}
+
+export async function resendVerificationCode(email: string): Promise<PendingVerification> {
+  return fetchPublicApi<PendingVerification>("/auth/resend", { email });
+}
+
+/** Confirms the address. The caller signs in afterwards to get a session. */
+export async function verifyEmailCode(
+  email: string,
+  code: string
+): Promise<{ email: string; verified: boolean }> {
+  return fetchPublicApi<{ email: string; verified: boolean }>("/auth/verify", {
+    email,
+    code,
+  });
+}
+
 export async function fetchApi<T>(
   path: string,
   accessToken: string,

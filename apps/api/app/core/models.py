@@ -11,6 +11,7 @@ from app.applications.models import (
     ApplicationEvent,
     Approval,
 )
+from app.auth.models import EmailVerification
 from app.core.db import Base
 from app.discovery.models import Company, DiscoveryRun, Job, JobSource
 from app.institutions.models import (
@@ -45,6 +46,7 @@ __all__ = [
     "CohortMember",
     "Company",
     "DiscoveryRun",
+    "EmailVerification",
     "Education",
     "Experience",
     "Job",
