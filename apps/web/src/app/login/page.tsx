@@ -52,6 +52,11 @@ function readableAuthError(raw: string): string {
   if (/token has expired|invalid token|otp_expired/i.test(raw)) {
     return "That code has expired. Request a new one.";
   }
+  if (/provider is not enabled/i.test(raw)) {
+    // Google is not switched on for this Supabase project, so the button
+    // cannot work. Saying so beats "provider is not enabled".
+    return "Google sign-in is not enabled yet. Use your email and password.";
+  }
   if (/rate limit|too many requests|over_email_send_rate_limit/i.test(raw)) {
     return (
       "Too many emails requested. Wait a few minutes before asking for " +

@@ -29,6 +29,13 @@ logger = logging.getLogger("careerpilot.discovery")
 # schedule that is a 12-hour window, plus slack for a late or skipped run.
 STALE_AFTER = timedelta(hours=30)
 
+# A posting with no expires_at that the source keeps re-listing is caught by
+# neither rule above: there is no deadline to pass, and last_seen_at keeps
+# refreshing. Some boards never retire a listing, so without an age ceiling a
+# role posted half a year ago stays on the candidate's list forever. Applying
+# to one of those is exactly the wasted effort the product exists to prevent.
+MAX_POSTING_AGE = timedelta(days=90)
+
 
 async def _company_id(db: AsyncSession, name: str) -> Any:
     """Get or create the company row, matching on the normalised name."""
@@ -107,13 +114,20 @@ async def _store_job(
 
 
 async def expire_stale_jobs(db: AsyncSession, *, now: datetime | None = None) -> int:
-    """Mark jobs expired once unseen for two runs, or past their expiry date."""
+    """Retire a job once it is unseen, past its deadline, or simply too old.
+
+    A NULL posted_at or expires_at makes its comparison NULL rather than true,
+    so a job with an unknown date is never retired on that basis alone -- it
+    still has to go unseen for STALE_AFTER.
+    """
     moment = now or datetime.now(UTC)
     result = await db.execute(
         update(Job)
         .where(
             Job.status == "active",
-            (Job.last_seen_at < moment - STALE_AFTER) | (Job.expires_at < moment),
+            (Job.last_seen_at < moment - STALE_AFTER)
+            | (Job.expires_at < moment)
+            | (Job.posted_at < moment - MAX_POSTING_AGE),
         )
         .values(status="expired")
         .returning(Job.id)
