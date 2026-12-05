@@ -1,0 +1,210 @@
+{
+  "name": "CareerPilot - Signed events router",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "careerpilot-events",
+        "responseMode": "onReceived",
+        "options": {
+          "rawBody": true
+        }
+      },
+      "id": "webhook-events",
+      "name": "CareerPilot events",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -240,
+        300
+      ],
+      "webhookId": "careerpilot-events"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Verify the HMAC before anything else touches this payload.\nconst crypto = require('crypto');\nconst item = $input.first();\n\nconst secret = $env.N8N_WEBHOOK_HMAC_SECRET;\nif (!secret) {\n  throw new Error('N8N_WEBHOOK_HMAC_SECRET is not set in the n8n environment');\n}\n\n// Raw Body must stay enabled on the Webhook node. The API signs Python's\n// json.dumps(..., sort_keys=True, separators=(',',':')) with ensure_ascii left\n// on, so any non-ASCII character is escaped as \\uXXXX. JSON.stringify here\n// would emit the literal character instead, produce different bytes and never\n// match. Hash what arrived; do not re-serialise it.\nconst b64 = item.binary?.data?.data;\nif (!b64) {\n  throw new Error('Raw Body is not enabled on the Webhook node, so the signature cannot be verified');\n}\nconst raw = Buffer.from(b64, 'base64').toString('utf8');\n\nconst expected = 'sha256=' + crypto.createHmac('sha256', secret).update(raw).digest('hex');\nconst got = item.json.headers['x-careerpilot-signature'] ?? '';\nconst a = Buffer.from(expected);\nconst b = Buffer.from(got);\nif (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {\n  throw new Error('bad signature');\n}\n\nconst payload = JSON.parse(raw);\nreturn [{\n  json: {\n    event: item.json.headers['x-careerpilot-event'] ?? payload.event,\n    sent_at: payload.sent_at,\n    ...(payload.data ?? {}),\n  },\n}];\n"
+      },
+      "id": "verify-hmac",
+      "name": "Verify signature",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 4,
+        "output": "={{ ({'discovery.completed': 0, 'discovery.failed': 1, 'application.submitted': 2})[$json.event] ?? 3 }}"
+      },
+      "id": "route-event",
+      "name": "Which event",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "REPLACE_WITH_SPREADSHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Sheet1",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Timestamp": "={{ $json.sent_at }}",
+            "Run ID": "={{ $json.run_id }}",
+            "Source": "={{ $json.source }}",
+            "Status": "={{ $json.status }}",
+            "Fetched": "={{ $json.fetched }}",
+            "New": "={{ $json.new }}",
+            "Deduped": "={{ $json.deduped }}",
+            "Error": "={{ $json.error ?? '' }}"
+          }
+        },
+        "options": {}
+      },
+      "id": "append-pipeline-row",
+      "name": "Append pipeline row",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        520,
+        120
+      ],
+      "credentials": {
+        "googleApi": {
+          "id": "REPLACE_ME",
+          "name": "CareerPilot Sheets"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "REPLACE_WITH_TELEGRAM_CHAT_ID",
+        "text": "=\u26a0 CareerPilot discovery failed\n\nSource: {{ $json.source }}\nRun: {{ $json.run_id }}\nError: {{ $json.error ?? 'no message' }}\nAt: {{ $json.sent_at }}",
+        "additionalFields": {}
+      },
+      "id": "alert-failure",
+      "name": "Alert failure",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        520,
+        300
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "REPLACE_ME",
+          "name": "CareerPilot Telegram"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "REPLACE_WITH_TELEGRAM_CHAT_ID",
+        "text": "=\ud83c\udf89 Another application submitted. Application {{ String($json.application_id).slice(0, 8) }} is in.",
+        "additionalFields": {}
+      },
+      "id": "celebrate-submission",
+      "name": "Celebrate submission",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        520,
+        480
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "REPLACE_ME",
+          "name": "CareerPilot Telegram"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "id": "ignore-other",
+      "name": "Ignore other events",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        520,
+        650
+      ]
+    }
+  ],
+  "connections": {
+    "CareerPilot events": {
+      "main": [
+        [
+          {
+            "node": "Verify signature",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify signature": {
+      "main": [
+        [
+          {
+            "node": "Which event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Which event": {
+      "main": [
+        [
+          {
+            "node": "Append pipeline row",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Alert failure",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Celebrate submission",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ignore other events",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Africa/Addis_Ababa"
+  },
+  "active": false
+}
