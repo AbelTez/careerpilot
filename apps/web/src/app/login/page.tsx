@@ -14,6 +14,15 @@ const MIN_PASSWORD = 8;
 
 const RESEND_COOLDOWN_SECONDS = 60;
 
+/**
+ * Supabase's Email OTP Length is a project setting, adjustable from 6 to 10;
+ * this project issues 8. Nothing here may assume a length -- capping the
+ * input at 6 silently truncates a longer code, and the only symptom is
+ * "Token has expired or is invalid" on a code the person typed correctly.
+ */
+const OTP_MIN = 6;
+const OTP_MAX = 10;
+
 type View = "signin" | "signup" | "verify";
 
 /**
@@ -112,7 +121,7 @@ export default function LoginPage() {
         await supabase.auth.resend({ type: "signup", email });
         setCooldown(RESEND_COOLDOWN_SECONDS);
         setView("verify");
-        setMessage(`We sent a 6-digit code to ${email}.`);
+        setMessage(`We sent a verification code to ${email}.`);
         return;
       }
       throw pwError;
@@ -143,7 +152,7 @@ export default function LoginPage() {
     }
     setCooldown(RESEND_COOLDOWN_SECONDS);
     setView("verify");
-    setMessage(`We sent a 6-digit code to ${email}. Enter it to finish.`);
+    setMessage(`We sent a verification code to ${email}. Enter it to finish.`);
   }
 
   async function handleVerify() {
@@ -220,7 +229,7 @@ export default function LoginPage() {
 
   const blurb =
     view === "verify"
-      ? "We emailed you a 6-digit code. It is valid for a short time."
+      ? "We emailed you a verification code. It is valid for a short time."
       : "Your verified profile, eligible remote matches, and approvals in one place.";
 
   const fieldClass =
@@ -339,7 +348,7 @@ export default function LoginPage() {
           {view === "verify" && (
             <div>
               <label htmlFor="code" className="block text-sm font-medium text-slate-700">
-                6-digit code
+                Verification code
               </label>
               <div className="relative mt-1.5">
                 <KeyRound className="pointer-events-none absolute top-3 left-3 h-4 w-4 text-slate-400" />
@@ -351,11 +360,14 @@ export default function LoginPage() {
                   inputMode="numeric"
                   autoComplete="one-time-code"
                   pattern="[0-9]*"
-                  maxLength={6}
+                  maxLength={OTP_MAX}
+                  minLength={OTP_MIN}
                   required
                   value={code}
-                  onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
-                  placeholder="123456"
+                  onChange={(e) =>
+                    setCode(e.target.value.replace(/\D/g, "").slice(0, OTP_MAX))
+                  }
+                  placeholder="12345678"
                   className={`${fieldClass} tracking-[0.4em]`}
                 />
               </div>

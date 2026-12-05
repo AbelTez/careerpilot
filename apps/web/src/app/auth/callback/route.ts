@@ -10,7 +10,7 @@ import { createClient } from "@/lib/supabase/server";
  *  - `?token_hash=...&type=...`  a confirmation link that was clicked
  *
  * Sign-in and registration are email and password, and a new account is
- * confirmed by typing the 6-digit code on /login. This route still accepts the
+ * confirmed by typing the emailed code on /login. This route still accepts the
  * clicked-link form, because Supabase's confirmation email can carry both the
  * code and a link, and someone will always click the link.
  *
