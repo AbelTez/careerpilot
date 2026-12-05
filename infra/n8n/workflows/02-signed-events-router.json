@@ -50,6 +50,19 @@
     },
     {
       "parameters": {
+        "jsCode": "// Name the keys exactly as the sheet's header row reads, so the Sheets node\n// can map by column name. The alternative, defineBelow, additionally wants a\n// full columns.schema describing every column, which is a second copy of the\n// header row to keep in sync for no gain.\nconst d = $json;\nreturn [{\n  json: {\n    'Timestamp': d.sent_at ?? '',\n    'Run ID': d.run_id ?? '',\n    'Source': d.source ?? '',\n    'Status': d.status ?? '',\n    'Fetched': d.fetched ?? 0,\n    'New': d.new ?? 0,\n    'Deduped': d.deduped ?? 0,\n    'Error': d.error ?? '',\n  },\n}];\n"
+      },
+      "id": "shape-pipeline-row",
+      "name": "Shape pipeline row",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        380,
+        120
+      ]
+    },
+    {
+      "parameters": {
         "authentication": "serviceAccount",
         "operation": "append",
         "documentId": {
@@ -63,17 +76,8 @@
           "mode": "name"
         },
         "columns": {
-          "mappingMode": "defineBelow",
-          "value": {
-            "Timestamp": "={{ $json.sent_at }}",
-            "Run ID": "={{ $json.run_id }}",
-            "Source": "={{ $json.source }}",
-            "Status": "={{ $json.status }}",
-            "Fetched": "={{ $json.fetched }}",
-            "New": "={{ $json.new }}",
-            "Deduped": "={{ $json.deduped }}",
-            "Error": "={{ $json.error ?? '' }}"
-          }
+          "mappingMode": "autoMapInputData",
+          "value": {}
         },
         "options": {}
       },
@@ -82,7 +86,7 @@
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.5,
       "position": [
-        520,
+        620,
         120
       ],
       "credentials": {
@@ -173,7 +177,7 @@
       "main": [
         [
           {
-            "node": "Append pipeline row",
+            "node": "Shape pipeline row",
             "type": "main",
             "index": 0
           }
@@ -195,6 +199,17 @@
         [
           {
             "node": "Ignore other events",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Shape pipeline row": {
+      "main": [
+        [
+          {
+            "node": "Append pipeline row",
             "type": "main",
             "index": 0
           }
