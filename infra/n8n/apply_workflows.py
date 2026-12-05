@@ -34,7 +34,9 @@ CRED_TYPE_FOR_NODE = {
 
 
 def sh(*args: str, check: bool = True) -> str:
-    out = subprocess.run(args, capture_output=True, text=True)
+    # check=False here because the return code is handled below, which gives a
+    # readable message instead of a traceback.
+    out = subprocess.run(args, check=False, capture_output=True, text=True)
     if check and out.returncode != 0:
         sys.exit(f"command failed: {' '.join(args)}\n{out.stderr.strip()}")
     return out.stdout
@@ -80,6 +82,23 @@ def existing_workflow_ids() -> dict[str, str]:
     return out
 
 
+def active_workflow_names() -> set[str]:
+    """Which workflows are live right now.
+
+    The committed exports carry active: false, so importing one over a running
+    workflow would switch it off -- and a cron that silently stops firing is
+    the hardest kind of breakage to notice. Whatever was live before is put
+    back afterwards.
+    """
+    raw = in_n8n(
+        "n8n export:workflow --all --output=/tmp/_a.json >/dev/null 2>&1"
+        " && cat /tmp/_a.json; rm -f /tmp/_a.json")
+    try:
+        return {w["name"] for w in json.loads(raw or "[]") if w.get("active")}
+    except json.JSONDecodeError:
+        return set()
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--activate", action="store_true",
@@ -88,6 +107,7 @@ def main() -> int:
 
     creds = credential_ids()
     known = existing_workflow_ids()
+    was_active = active_workflow_names()
     sheet_id = env_value("N8N_SPREADSHEET_ID")
     chat_id = env_value("TELEGRAM_CHAT_ID")
 
@@ -132,11 +152,12 @@ def main() -> int:
         print(f"  {path.name}: {verb} -> {result.strip().splitlines()[-1]}")
         pathlib.Path(tmp).unlink(missing_ok=True)
 
-        if args.activate:
+        if args.activate or wf["name"] in was_active:
             wid = wf.get("id") or existing_workflow_ids().get(wf["name"])
             if wid:
                 in_n8n(f"n8n update:workflow --id={wid} --active=true 2>&1 | tail -1")
-                print(f"    activated {wid}")
+                verb = "activated" if args.activate else "re-activated"
+                print(f"    {verb} {wid}")
 
     if pending:
         print("\n  still placeholder, set these in .env and re-run:")
