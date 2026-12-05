@@ -1,0 +1,213 @@
+{
+  "name": "CareerPilot - Daily digest email",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 7,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      },
+      "id": "cron-0700",
+      "name": "Every day 07:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -220,
+        300
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "manual-trigger",
+      "name": "Run manually",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1,
+      "position": [
+        -220,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $env.CAREERPILOT_API_URL }}/api/v1/integrations/digest?hours=24",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.CAREERPILOT_API_TOKEN }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "get-digest",
+      "name": "Get digest",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        20,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// The digest endpoint returns one object per user. n8n's HTTP Request node\n// already splits a top-level JSON array into separate items, so read them all\n// rather than reaching for .first() and finding a single user where the whole\n// array was expected. Both shapes are handled because that behaviour depends\n// on the node's response settings.\nconst users = [];\nfor (const item of $input.all()) {\n  const body = item.json;\n  if (Array.isArray(body)) users.push(...body);\n  else if (Array.isArray(body.data)) users.push(...body.data);\n  else users.push(body);\n}\n\n// Drop users with nothing worth emailing so a quiet day sends no mail.\nconst worth = (u) =>\n  u.new_matches > 0 || u.ready_for_approval > 0 ||\n  u.submitted_this_week > 0 || u.interviews > 0 ||\n  (u.top_matches ?? []).length > 0;\n\nreturn users.filter((u) => u && u.email && worth(u)).map((u) => ({ json: u }));\n"
+      },
+      "id": "split-users",
+      "name": "One item per user",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Build the email body here rather than in the email node: the digest shape\n// is ours, and a Code node keeps the escaping honest.\nconst u = $json;\nconst esc = (s) => String(s ?? '').replace(/[&<>\"]/g,\n  (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;' }[c]));\n\nconst rows = (u.top_matches ?? []).map((m) => {\n  const why = (m.why ?? []).slice(0, 2).map((w) => `<li>${esc(w)}</li>`).join('');\n  return `<tr>\n      <td style=\"padding:8px 12px;font-weight:600;\">${esc(m.score)}</td>\n      <td style=\"padding:8px 12px;\">${esc(m.band)}</td>\n      <td style=\"padding:8px 12px;\">${esc(m.title)}\n        ${why ? `<ul style=\"margin:6px 0 0;padding-left:18px;color:#555;font-size:13px;\">${why}</ul>` : ''}\n      </td>\n    </tr>`;\n}).join('');\n\nconst stat = (label, value) => `\n  <td style=\"padding:10px 14px;text-align:center;border:1px solid #e5e7eb;\">\n    <div style=\"font-size:22px;font-weight:700;\">${esc(value)}</div>\n    <div style=\"font-size:12px;color:#6b7280;\">${esc(label)}</div>\n  </td>`;\n\nconst html = `<div style=\"font-family:system-ui,-apple-system,Segoe UI,sans-serif;max-width:640px;\">\n  <h2 style=\"margin:0 0 4px;\">Your CareerPilot digest</h2>\n  <p style=\"margin:0 0 16px;color:#6b7280;font-size:13px;\">Last 24 hours</p>\n  <table style=\"border-collapse:collapse;margin-bottom:20px;\"><tr>\n    ${stat('New matches', u.new_matches)}\n    ${stat('Ready to approve', u.ready_for_approval)}\n    ${stat('Submitted this week', u.submitted_this_week)}\n    ${stat('Interviews', u.interviews)}\n  </tr></table>\n  ${rows ? `<h3 style=\"margin:0 0 8px;font-size:15px;\">Top matches</h3>\n    <table style=\"border-collapse:collapse;width:100%;font-size:14px;\">\n      <thead><tr style=\"text-align:left;color:#6b7280;font-size:12px;\">\n        <th style=\"padding:4px 12px;\">Score</th><th style=\"padding:4px 12px;\">Band</th>\n        <th style=\"padding:4px 12px;\">Role</th></tr></thead>\n      <tbody>${rows}</tbody>\n    </table>` : '<p>No new matches to review today.</p>'}\n  <p style=\"margin-top:24px;color:#9ca3af;font-size:12px;\">\n    Nothing here is submitted without your approval.</p>\n</div>`;\n\nreturn [{ json: { ...u, html, subject: `CareerPilot: ${u.new_matches} new matches, ${u.ready_for_approval} ready to approve` } }];\n"
+      },
+      "id": "build-email",
+      "name": "Build email",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "alexandertezare@gmail.com",
+        "toEmail": "={{ $json.email }}",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "html",
+        "html": "={{ $json.html }}",
+        "options": {}
+      },
+      "id": "send-digest",
+      "name": "Send digest",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        740,
+        300
+      ],
+      "credentials": {
+        "smtp": {
+          "id": "REPLACE_ME",
+          "name": "CareerPilot SMTP"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "={{ $env.CAREERPILOT_API_URL }}/api/v1/integrations/notifications",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.CAREERPILOT_API_TOKEN }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000
+        },
+        "method": "POST",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ user_email: $('Build email').item.json.email, channel: 'email', subject: $('Build email').item.json.subject }) }}"
+      },
+      "id": "log-notification",
+      "name": "Log notification",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        980,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Every day 07:00": {
+      "main": [
+        [
+          {
+            "node": "Get digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get digest": {
+      "main": [
+        [
+          {
+            "node": "One item per user",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One item per user": {
+      "main": [
+        [
+          {
+            "node": "Build email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build email": {
+      "main": [
+        [
+          {
+            "node": "Send digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send digest": {
+      "main": [
+        [
+          {
+            "node": "Log notification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run manually": {
+      "main": [
+        [
+          {
+            "node": "Get digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Africa/Addis_Ababa"
+  },
+  "active": false
+}

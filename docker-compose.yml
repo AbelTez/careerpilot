@@ -101,6 +101,9 @@ services:
 
   n8n:
     image: n8nio/n8n
+    # Workflow 1 is a 07:00 cron, so n8n has to come back after a reboot or
+    # the digest silently never fires.
+    restart: unless-stopped
     ports:
       - "5678:5678"
     volumes:
@@ -117,6 +120,12 @@ services:
       # authenticate with the scoped token. Credentials for SMTP and Sheets
       # belong in n8n's own credential store, not here (doc 15).
       - N8N_WEBHOOK_HMAC_SECRET=${N8N_WEBHOOK_HMAC_SECRET}
+      # The Code node verifies the signature with require('crypto'), and the
+      # task runner sandbox disallows every builtin until it is named here.
+      - NODE_FUNCTION_ALLOW_BUILTIN=crypto
+      # Both workflows read the secret, token and URL from $env rather than
+      # hardcoding them into nodes, and n8n 3.x denies that access by default.
+      - N8N_BLOCK_ENV_ACCESS_IN_NODE=false
       - CAREERPILOT_API_TOKEN=${N8N_API_TOKEN}
       # Service name works when the api service runs in compose. For host-run
       # uvicorn, set CAREERPILOT_API_URL=http://host.docker.internal:8000 in
