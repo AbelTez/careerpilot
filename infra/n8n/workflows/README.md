@@ -116,3 +116,24 @@ machine's ids.
 Doc 15's workflow 4, the weekly partner report, needs a cohort summary
 endpoint. No such route exists yet -- the institution view is Week 7 -- so it
 is deliberately absent rather than faked against `/pipeline`.
+
+### Two n8n settings these workflows depend on
+
+Both are set on the n8n service in `docker-compose.yml`, and both fail in ways
+that do not mention the setting:
+
+| setting | without it |
+|---|---|
+| `NODE_FUNCTION_ALLOW_BUILTIN=crypto` | the verifier dies with `Module 'crypto' is disallowed`; the task runner sandbox blocks every builtin until it is named |
+| `N8N_BLOCK_ENV_ACCESS_IN_NODE=false` | every `$env` read fails with `access to env vars denied`, so the HMAC secret and API token are unreachable |
+
+### A workflow can report success having done nothing
+
+`n8n execute` reports `status: success` when a Code node returns zero items,
+because nothing downstream failed -- it simply never ran. Check the per-node
+`executionStatus` rather than the overall status when verifying.
+
+That is how the first digest run passed while sending no mail: n8n's HTTP
+Request node splits a top-level JSON array into one item per element, so
+`$input.first().json` was a single user rather than the list, the array check
+failed, and the node emitted nothing.

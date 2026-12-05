@@ -22,6 +22,17 @@
       ]
     },
     {
+      "parameters": {},
+      "id": "manual-trigger",
+      "name": "Run manually",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1,
+      "position": [
+        -220,
+        480
+      ]
+    },
+    {
       "parameters": {
         "url": "={{ $env.CAREERPILOT_API_URL }}/api/v1/integrations/digest?hours=24",
         "sendHeaders": true,
@@ -48,7 +59,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// The digest endpoint returns one object per user. Emit one item each, and\n// drop users with nothing worth emailing so the cron stays quiet on dead days.\nconst payload = $input.first().json;\nconst users = Array.isArray(payload) ? payload : (payload.data ?? []);\nconst worth = (u) =>\n  u.new_matches > 0 || u.ready_for_approval > 0 ||\n  u.submitted_this_week > 0 || u.interviews > 0 ||\n  (u.top_matches ?? []).length > 0;\nreturn users.filter(worth).map((u) => ({ json: u }));\n"
+        "jsCode": "// The digest endpoint returns one object per user. n8n's HTTP Request node\n// already splits a top-level JSON array into separate items, so read them all\n// rather than reaching for .first() and finding a single user where the whole\n// array was expected. Both shapes are handled because that behaviour depends\n// on the node's response settings.\nconst users = [];\nfor (const item of $input.all()) {\n  const body = item.json;\n  if (Array.isArray(body)) users.push(...body);\n  else if (Array.isArray(body.data)) users.push(...body.data);\n  else users.push(body);\n}\n\n// Drop users with nothing worth emailing so a quiet day sends no mail.\nconst worth = (u) =>\n  u.new_matches > 0 || u.ready_for_approval > 0 ||\n  u.submitted_this_week > 0 || u.interviews > 0 ||\n  (u.top_matches ?? []).length > 0;\n\nreturn users.filter((u) => u && u.email && worth(u)).map((u) => ({ json: u }));\n"
       },
       "id": "split-users",
       "name": "One item per user",
@@ -114,7 +125,7 @@
         "method": "POST",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ user_email: $json.email, channel: \"email\", subject: $json.subject }) }}"
+        "jsonBody": "={{ JSON.stringify({ user_email: $('Build email').item.json.email, channel: 'email', subject: $('Build email').item.json.subject }) }}"
       },
       "id": "log-notification",
       "name": "Log notification",
@@ -176,6 +187,17 @@
         [
           {
             "node": "Log notification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run manually": {
+      "main": [
+        [
+          {
+            "node": "Get digest",
             "type": "main",
             "index": 0
           }
