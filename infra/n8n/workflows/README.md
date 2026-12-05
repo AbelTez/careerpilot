@@ -97,7 +97,19 @@ only while debugging a workflow interactively.
 | `REPLACE_ME` credential ids | every credentialled node | pick the saved credential from the dropdown |
 
 Credential ids never survive an export, so reselecting them after an import is
-expected rather than a sign of a broken file.
+expected rather than a sign of a broken file. Rather than clicking through the
+dropdowns, run:
+
+```
+python3 infra/n8n/apply_workflows.py [--activate]
+```
+
+It reads the real credential ids out of the running n8n, substitutes them plus
+`N8N_SPREADSHEET_ID` and `TELEGRAM_CHAT_ID` from `.env`, and imports the
+result -- updating a workflow of the same name in place instead of creating a
+duplicate. It prints whatever is still a placeholder. The committed exports
+stay portable, which is why the placeholders live in them rather than one
+machine's ids.
 
 ### Still to build
 
