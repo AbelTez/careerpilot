@@ -1,9 +1,36 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { Mail, Lock, ArrowRight, ShieldCheck } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+
+/**
+ * Turns what /auth/callback puts in ?error= into something a person can act
+ * on. The PKCE case is the common one: signInWithOtp keeps a code verifier in
+ * a cookie in the browser that asked for the link, and the emailed link only
+ * carries the public half. Opening it anywhere else -- a mail app's in-app
+ * browser, a different default browser, another profile -- leaves the exchange
+ * with nothing to pair the code against.
+ */
+function readableAuthError(raw: string): string {
+  if (raw === "auth_callback_missing_params") {
+    return "That sign-in link was missing its token. Request a new one below.";
+  }
+  if (/code verifier/i.test(raw)) {
+    return (
+      "That link has to be opened in the same browser you requested it from. " +
+      "Paste it into this browser, or sign in with your password instead."
+    );
+  }
+  if (/expired|invalid/i.test(raw)) {
+    return (
+      "That link has already been used or has expired -- they are single-use, " +
+      "and mail scanners sometimes open them first. Request a new one below."
+    );
+  }
+  return raw;
+}
 
 export default function LoginPage() {
   const [mode, setMode] = useState<"magic" | "password">("magic");
@@ -12,6 +39,22 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  // /auth/callback reports why a link failed by redirecting here with ?error=.
+  // Read it from location rather than useSearchParams so the page needs no
+  // Suspense boundary, and strip it afterwards so a refresh does not re-show a
+  // stale complaint.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const raw = params.get("error");
+    if (!raw) return;
+    setError(readableAuthError(raw));
+    params.delete("error");
+    const rest = params.toString();
+    window.history.replaceState(
+      {}, "", window.location.pathname + (rest ? `?${rest}` : "")
+    );
+  }, []);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
