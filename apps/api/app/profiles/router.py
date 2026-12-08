@@ -48,6 +48,12 @@ async def read_me(current_user: CurrentUser, db: Db) -> MeResponse:
 
 @router.get("/profile", response_model=ProfileResponse)
 async def read_profile(current_user: CurrentUser, db: Db) -> ProfileResponse:
+    # Provision here too, not only in /me. Registration sends a new account
+    # straight to onboarding, which reads and then uploads without ever
+    # touching /me, and an unprovisioned user has no profile row to find.
+    # get_or_provision_me is idempotent and advisory-locked, so calling it
+    # again costs nothing.
+    await get_or_provision_me(db, current_user)
     return await svc.get_profile(db, current_user.id)
 
 
@@ -66,6 +72,9 @@ async def upload_cv(
     file: Annotated[UploadFile, File(description=f"PDF CV, max {MAX_UPLOAD_BYTES} bytes")],
 ) -> CvUploadResponse:
     """Upload a CV PDF and replace the structured profile extracted from it."""
+    # The first thing a new account does is upload a CV, so this must not
+    # depend on some earlier request having created the profile row.
+    await get_or_provision_me(db, current_user)
     data = await file.read()
     return await svc.import_cv(
         db, current_user.id, data=data, filename=file.filename, gateway=gateway
