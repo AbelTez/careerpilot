@@ -40,3 +40,8 @@ tmp/
 
 # Local dev logs from scripts/dev.sh
 .logs/
+
+# Local editor and agent tooling -- machine-specific, and .mcp.json pins one
+# person's Supabase project.
+.claude/
+.mcp.json
