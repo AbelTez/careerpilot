@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from prometheus_fastapi_instrumentator import Instrumentator
 
 from app.applications.router import router as applications_router
+from app.auth.router import router as auth_router
 from app.core.config import settings
 from app.core.errors import register_exception_handlers
 from app.discovery.router import router as discovery_router
@@ -37,6 +38,7 @@ def create_app() -> FastAPI:
     Instrumentator().instrument(app).expose(app, endpoint="/metrics", include_in_schema=False)
 
     api_v1 = APIRouter(prefix="/api/v1")
+    api_v1.include_router(auth_router)
     api_v1.include_router(profiles_router)
     api_v1.include_router(discovery_router)
     api_v1.include_router(matches_router)

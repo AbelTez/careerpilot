@@ -59,10 +59,49 @@ class Settings(BaseSettings):
         "boards.greenhouse.io,job-boards.greenhouse.io,jobs.lever.co,localhost"
     )
 
+    # Outbound email. Registration owns its own mail and its own one-time
+    # codes, so Supabase never sends anything: its template, sender and
+    # per-hour cap stop being ours to work around.
+    smtp_host: str = ""
+    smtp_port: int = 465
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_from: str = ""
+    smtp_from_name: str = "CareerPilot"
+
+    # One-time codes for email verification.
+    otp_length: int = 6
+    otp_ttl_minutes: int = 10
+    otp_max_attempts: int = 5
+    otp_resend_seconds: int = 60
+    # Peppers the stored code digests. Left empty it falls back to the
+    # service role key, which is always present and server-only.
+    otp_pepper: str = ""
+
     # Monitoring
     sentry_dsn: str = ""
     discovery_interval_hours: int = 6
     cv_renderer: str = "latex"
+
+    @property
+    def otp_hash_key(self) -> str:
+        """Key the one-time code digests are peppered with.
+
+        A plain digest of a six-digit code is reversible offline in
+        milliseconds, so the key is what makes a leak of the table useless on
+        its own.
+        """
+        return self.otp_pepper or self.supabase_service_role_key
+
+    @property
+    def mail_sender(self) -> str:
+        """The From address. Gmail rejects one it did not authenticate, so the
+        SMTP username is the right default rather than something invented."""
+        return (self.smtp_from or self.smtp_user).strip()
+
+    @property
+    def smtp_configured(self) -> bool:
+        return bool(self.smtp_host and self.smtp_user and self.smtp_password)
 
     @property
     def sqlalchemy_database_url(self) -> str:

@@ -135,3 +135,27 @@ async def test_concurrent_first_login_does_not_duplicate(migrated_database: str)
                 text(f"TRUNCATE {', '.join(TABLES)} RESTART IDENTITY CASCADE")
             )
         await engine.dispose()
+
+
+async def test_reading_a_profile_provisions_a_brand_new_account(
+    db: AsyncSession,
+) -> None:
+    """Onboarding never calls /me, so /profile has to provision as well.
+
+    Registration sends a confirmed account straight to onboarding, which reads
+    the profile and then uploads a CV. When provisioning lived only in /me, a
+    new account reached the upload with no profile row and got
+    "No profile for this user yet." -- on the very first thing it was asked to
+    do.
+    """
+    from app.profiles.router import read_profile
+
+    auth = _auth_user(email="newcomer@example.com", full_name="New Comer")
+
+    # No /me call anywhere before this.
+    profile = await read_profile(auth, db)
+
+    assert profile is not None
+    assert await db.scalar(select(func.count()).select_from(User)) == 1
+    assert await db.scalar(select(func.count()).select_from(CandidateProfile)) == 1
+    assert await db.scalar(select(func.count()).select_from(Organization)) == 1

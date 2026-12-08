@@ -233,6 +233,44 @@ async def test_a_job_past_its_expiry_date_expires(
     assert (await db.scalar(select(Job.status))) == "expired"
 
 
+async def test_a_long_dead_posting_expires_even_while_the_source_relists_it(
+    db: AsyncSession, source: JobSource
+) -> None:
+    """The case neither older rule catches.
+
+    No expires_at, so there is no deadline to pass, and the source keeps
+    returning it so last_seen_at stays current. Some boards never retire a
+    listing, and a role posted months ago is not something to send a candidate
+    at.
+    """
+    job = raw(external_id="1")
+    job.posted_at = datetime.now(UTC) - timedelta(days=120)
+    job.expires_at = None
+    await run_source(db, source, connector=FakeConnector([job]))
+
+    assert await db.scalar(select(Job.status)) == "active"
+    assert await expire_stale_jobs(db) == 1
+    await db.commit()
+    assert await db.scalar(select(Job.status)) == "expired"
+
+
+async def test_an_undated_posting_survives_while_the_source_still_lists_it(
+    db: AsyncSession, source: JobSource
+) -> None:
+    """An unknown posted_at is not evidence of age.
+
+    The comparison against NULL is NULL rather than true, so such a job is only
+    retired once it actually goes unseen.
+    """
+    job = raw(external_id="1")
+    job.posted_at = None
+    job.expires_at = None
+    await run_source(db, source, connector=FakeConnector([job]))
+
+    assert await expire_stale_jobs(db) == 0
+    assert await db.scalar(select(Job.status)) == "active"
+
+
 async def test_run_discovery_with_no_enabled_sources_is_a_noop(db: AsyncSession) -> None:
     await ensure_default_sources(db)
     await db.execute(update(JobSource).values(enabled=False))

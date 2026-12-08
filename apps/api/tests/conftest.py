@@ -34,6 +34,7 @@ DEFAULT_TEST_DB = (
 
 # Every table the migrations create, so each test starts from a clean slate.
 TABLES = [
+    "email_verifications",
     "application_events",
     "approvals",
     "application_documents",
